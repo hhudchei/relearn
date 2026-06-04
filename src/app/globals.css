@@ -1,0 +1,294 @@
+@import "tailwindcss";
+
+@variant dark (&:where(.dark, .dark *));
+
+/* 2. TAILWIND V4 DESIGN SYSTEM THEMING */
+@theme {
+  --color-surface: #faf8ff;
+  --color-surface-dim: #d8d9e7;
+  --color-surface-bright: #faf8ff;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #f3f2ff;
+  --color-surface-container: #ecedfb;
+  --color-surface-container-high: #e7e7f5;
+  --color-surface-container-highest: #e1e1ef;
+  --color-on-surface: #191b25;
+  --color-on-surface-variant: #444651;
+  --color-inverse-surface: #2e303a;
+  --color-inverse-on-surface: #eff0fe;
+  --color-outline: #747682;
+  --color-outline-variant: #c4c6d3;
+  --color-surface-tint: #3c5aaa;
+  --color-primary: #204291;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #3c5aaa;
+  --color-on-primary-container: #ccd7ff;
+  --color-inverse-primary: #b3c5ff;
+  --color-secondary: #49654d;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #cbebcc;
+  --color-on-secondary-container: #4f6b53;
+  --color-tertiary: #715c00;
+  --color-on-tertiary: #ffffff;
+  --color-tertiary-container: #c4a94e;
+  --color-on-tertiary-container: #4d3e00;
+  --color-error: #ba1a1a;
+  --color-on-error: #ffffff;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
+  --color-primary-fixed: #dbe1ff;
+  --color-primary-fixed-dim: #b3c5ff;
+  --color-on-primary-fixed: #00174a;
+  --color-on-primary-fixed-variant: #214291;
+  --color-secondary-fixed: #cbebcc;
+  --color-secondary-fixed-dim: #afceb1;
+  --color-on-secondary-fixed: #06200e;
+  --color-on-secondary-fixed-variant: #324d37;
+  --color-tertiary-fixed: #fee17f;
+  --color-tertiary-fixed-dim: #e1c566;
+  --color-on-tertiary-fixed: #231b00;
+  --color-on-tertiary-fixed-variant: #564500;
+  --color-background: #faf8ff;
+  --color-on-background: #191b25;
+  --color-surface-variant: #e1e1ef;
+  --color-accent-blue: #89a6fb;
+  --color-surface-base: #fbf8ff;
+  --color-glass-white: rgba(255, 255, 255, 0.7);
+  --color-success-container: #caebcc;
+  --color-warning-container: #c5a736;
+  --color-error-base: #ba1a1a;
+
+  --font-epilogue: "Epilogue", sans-serif;
+  --font-lexend: "Lexend", sans-serif;
+
+  --radius-xl: 1.5rem;
+  --radius-lg: 1rem;
+  --radius-md: 0.75rem;
+  --radius-sm: 0.25rem;
+
+  --spacing-section-margin: 48px;
+  --spacing-gutter: 24px;
+  --spacing-unit: 8px;
+  --spacing-card-gap: 16px;
+  --spacing-container-padding: 32px;
+}
+
+/* 3. BASE CONFIGURATION & TYPOGRAPHY */
+body {
+  background: var(--color-background);
+  color: var(--color-on-background);
+  font-family: var(--font-lexend);
+  min-height: 100dvh;
+  margin: 0;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.font-epilogue {
+  font-family: var(--font-epilogue);
+}
+
+.font-lexend {
+  font-family: var(--font-lexend);
+}
+
+/* 4. UTILITY STYLES */
+.shadow-soft {
+  box-shadow: 0 8px 25px rgba(60, 90, 170, 0.08);
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+.glass-panel {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+.material-symbols-outlined.icon-fill {
+  font-variation-settings: 'FILL' 1;
+}
+
+/* Custom scrollbar utility */
+.custom-scrollbar {
+  scrollbar-width: thin !important;
+  scrollbar-color: rgba(137, 166, 251, 0.4) transparent !important;
+  -ms-overflow-style: auto !important;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  display: block !important;
+  height: 6px !important;
+  width: 6px !important;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(137, 166, 251, 0.4) !important;
+  border-radius: 20px !important;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(137, 166, 251, 0.6) !important;
+}
+
+/* Hide scrollbar across all major browsers */
+::-webkit-scrollbar {
+  display: none;
+}
+
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+/* Custom animations */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Rich Text Editor contenteditable placeholder styling */
+.rich-editor:empty:before {
+  content: attr(data-placeholder);
+  color: #94a3b8; /* Tailwind slate-400 */
+  cursor: text;
+  display: block;
+}
+
+/* Dark Theme Custom Property Overrides */
+.dark {
+  --color-background: #0b0f19; /* Deep space black */
+  --color-on-background: #f1f5f9; /* Slate 100 */
+  
+  --color-surface: #0f172a; /* Slate 900 */
+  --color-on-surface: #f1f5f9;
+  
+  --color-surface-container-lowest: #070a13; /* Opaque card black */
+  --color-surface-container-low: #0f172a;
+  --color-surface-container: #1e293b; /* Slate 800 */
+  --color-surface-container-high: #334155; /* Slate 700 */
+  --color-surface-container-highest: #475569;
+  
+  --color-on-surface-variant: #cbd5e1; /* Slate 300 */
+  --color-outline: #64748b;
+  --color-outline-variant: #334155;
+  
+  --color-primary: #89a6fb; /* Bright primary accent for dark mode */
+  --color-on-primary: #0f172a;
+  --color-primary-container: #1e293b;
+  --color-on-primary-container: #89a6fb;
+
+  --color-glass-white: rgba(15, 23, 42, 0.7);
+}
+
+/* Opaque container adapters for dark mode utility classes */
+.dark .bg-white {
+  background-color: var(--color-surface-container-lowest) !important;
+}
+
+.dark .bg-white\/60 {
+  background-color: rgba(7, 10, 19, 0.6) !important;
+}
+
+.dark .bg-white\/40 {
+  background-color: rgba(7, 10, 19, 0.4) !important;
+}
+
+.dark .bg-slate-50 {
+  background-color: var(--color-surface-container-low) !important;
+}
+
+.dark .bg-slate-50\/80 {
+  background-color: rgba(15, 23, 42, 0.8) !important;
+}
+
+.dark .bg-slate-100 {
+  background-color: var(--color-surface-container) !important;
+}
+
+.dark .bg-slate-200 {
+  background-color: var(--color-surface-container-high) !important;
+}
+
+.dark .bg-slate-200\/60 {
+  background-color: rgba(30, 41, 59, 0.6) !important;
+}
+
+/* Text coloring overrides for readability */
+.dark .text-on-surface-variant {
+  color: var(--color-on-surface-variant) !important;
+}
+
+.dark .text-slate-400 {
+  color: #94a3b8 !important; /* slate-400 */
+}
+
+.dark .text-slate-500 {
+  color: #cbd5e1 !important; /* slate-300 */
+}
+
+.dark .text-slate-600 {
+  color: #e2e8f0 !important; /* slate-200 */
+}
+
+.dark .text-on-surface {
+  color: var(--color-on-surface) !important;
+}
+
+.dark .text-on-background {
+  color: var(--color-on-background) !important;
+}
+
+/* Border overrides */
+.dark .border-slate-100 {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.dark .border-slate-200 {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+.dark .border-white\/40 {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Rich editor styling adapter */
+.dark .rich-editor {
+  color: var(--color-on-background) !important;
+}
+
+/* Highlight / selection overrides */
+.dark ::selection {
+  background: rgba(137, 166, 251, 0.3);
+  color: inherit;
+}
