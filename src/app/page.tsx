@@ -2,20 +2,33 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { db, Note } from '@/utils/db';
+import { db, Note, CalendarEvent } from '@/utils/db';
 import { useAppShell } from '@/components/AppShell';
+
+const STUDY_QUOTES = [
+  { text: "The beautiful thing about learning is that nobody can take it away from you.", author: "B.B. King" },
+  { text: "Live as if you were to die tomorrow. Learn as if you were to live forever.", author: "Mahatma Gandhi" },
+  { text: "Education is the passport to the future, for tomorrow belongs to those who prepare for it today.", author: "Malcolm X" },
+  { text: "The capacity to learn is a gift; the ability to learn is a skill; the willingness to learn is a choice.", author: "Brian Herbert" },
+  { text: "Tell me and I forget. Teach me and I remember. Involve me and I learn.", author: "Benjamin Franklin" },
+  { text: "Learning never exhausts the mind.", author: "Leonardo da Vinci" },
+  { text: "Develop a passion for learning. If you do, you will never cease to grow.", author: "Anthony J. D'Angelo" },
+  { text: "It is not that I'm so smart. But I stay with the questions much longer.", author: "Albert Einstein" },
+  { text: "An investment in knowledge pays the best interest.", author: "Benjamin Franklin" },
+  { text: "The mind is not a vessel to be filled, but a fire to be kindled.", author: "Plutarch" },
+  { text: "Change is the end result of all true learning.", author: "Leo Buscaglia" },
+  { text: "Success is the sum of small efforts, repeated day in and day out.", author: "Robert Collier" }
+];
 
 export default function DashboardPage() {
   const router = useRouter();
   const { showToast } = useAppShell();
   const [dueNotes, setDueNotes] = useState<Note[]>([]);
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [quote, setQuote] = useState({ text: '', author: '' });
   const [loading, setLoading] = useState(true);
 
-  // Quote details
-  const quoteText = "The beautiful thing about learning is that nobody can take it away from you.";
-  const quoteAuthor = "B.B. King";
-
-  // Check auth status on load and fetch notes
+  // Check auth status on load, fetch notes and events, and pick a random quote
   useEffect(() => {
     const mode = localStorage.getItem('relearn_storage_mode');
     if (!mode) {
@@ -23,9 +36,14 @@ export default function DashboardPage() {
       return;
     }
 
-    const loadNotes = async () => {
+    // Pick a random quote
+    const randomIdx = Math.floor(Math.random() * STUDY_QUOTES.length);
+    setQuote(STUDY_QUOTES[randomIdx]);
+
+    const loadData = async () => {
       try {
         const allNotes = await db.notes.getAll();
+        const allEvents = await db.events.getAll();
         const todayStr = new Date().toLocaleDateString('en-CA');
         
         // Due notes are those where next_review_date is <= today
@@ -34,22 +52,85 @@ export default function DashboardPage() {
         );
         
         setDueNotes(filtered);
+        setEvents(allEvents);
       } catch (e) {
-        console.error('Error loading dashboard notes:', e);
+        console.error('Error loading dashboard data:', e);
       } finally {
         setLoading(false);
       }
     };
 
-    loadNotes();
+    loadData();
   }, [router]);
 
   const handleShareQuote = () => {
+    const currentQuoteText = quote.text || STUDY_QUOTES[0].text;
+    const currentQuoteAuthor = quote.author || STUDY_QUOTES[0].author;
     if (navigator.clipboard) {
-      navigator.clipboard.writeText(`"${quoteText}" - ${quoteAuthor}`);
+      navigator.clipboard.writeText(`"${currentQuoteText}" - ${currentQuoteAuthor}`);
       showToast('Quote copied to clipboard!', 'success');
     } else {
       showToast('Sharing not supported on this device', 'error');
+    }
+  };
+
+  const formatTime = (timeStr: string) => {
+    if (!timeStr) return '';
+    const [hourStr, minStr] = timeStr.split(':');
+    const hour = parseInt(hourStr);
+    const ampm = hour >= 12 ? 'PM' : 'AM';
+    const hour12 = hour % 12 || 12;
+    return `${hour12}:${minStr} ${ampm}`;
+  };
+
+  const getDueStatus = (note: Note) => {
+    const dateStr = note.next_review_date;
+    if (!dateStr || dateStr === 'N/A') return 'No review scheduled';
+    
+    const [year, month, day] = dateStr.split('-').map(Number);
+    const reviewDate = new Date(year, month - 1, day);
+    reviewDate.setHours(0, 0, 0, 0);
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const diffTime = reviewDate.getTime() - today.getTime();
+    const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+
+    // Find if there is an event scheduled for this note on the scheduled date
+    const noteEvent = events.find(
+      (e) => e.note_id === note.id && e.date === dateStr && e.type === 'review'
+    );
+    const timeStr = noteEvent ? ` at ${formatTime(noteEvent.time)}` : '';
+
+    if (diffDays === 0) {
+      return (
+        <span className="text-[#3c5aaa] font-semibold flex items-center gap-1">
+          <span className="material-symbols-outlined text-[14px]">calendar_today</span>
+          Due: Today{timeStr}
+        </span>
+      );
+    } else if (diffDays === -1) {
+      return (
+        <span className="text-error font-semibold flex items-center gap-1">
+          <span className="material-symbols-outlined text-[14px]">warning</span>
+          Due: Yesterday (Overdue){timeStr}
+        </span>
+      );
+    } else if (diffDays < -1) {
+      return (
+        <span className="text-error font-semibold flex items-center gap-1">
+          <span className="material-symbols-outlined text-[14px]">warning</span>
+          Due: {Math.abs(diffDays)} days overdue{timeStr}
+        </span>
+      );
+    } else {
+      return (
+        <span className="font-semibold flex items-center gap-1 text-on-surface-variant">
+          <span className="material-symbols-outlined text-[14px]">calendar_today</span>
+          Due: {reviewDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{timeStr}
+        </span>
+      );
     }
   };
 
@@ -96,10 +177,10 @@ export default function DashboardPage() {
           <div className="z-10 flex flex-col items-center gap-4 max-w-2xl">
             <span className="material-symbols-outlined text-primary-container text-4xl icon-fill">format_quote</span>
             <h2 className="font-headline-lg text-2xl text-on-surface-variant leading-snug font-semibold font-epilogue">
-              &quot;{quoteText}&quot;
+              &quot;{quote.text || STUDY_QUOTES[0].text}&quot;
             </h2>
             <p className="font-label-md text-label-md text-outline uppercase tracking-widest text-xs font-semibold">
-              {quoteAuthor}
+              {quote.author || STUDY_QUOTES[0].author}
             </p>
             <button
               onClick={handleShareQuote}
@@ -188,9 +269,9 @@ export default function DashboardPage() {
                       />
                     </div>
                     
-                    <div className="mt-4 flex items-center justify-between text-xs opacity-75">
-                      <span>Due: Today</span>
-                      <span className="flex items-center gap-1">
+                    <div className="mt-4 flex items-center justify-between text-xs opacity-85">
+                      {getDueStatus(note)}
+                      <span className="flex items-center gap-1 opacity-75">
                         <span className="material-symbols-outlined text-xs">history</span>
                         {note.repetitions} reviews
                       </span>
