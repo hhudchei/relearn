@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { db, CalendarEvent, Tag } from '@/utils/db';
+import { db, Note, CalendarEvent, Tag } from '@/utils/db';
 import { useAppShell } from '@/components/AppShell';
 
 export default function CreateManualEventPage() {
@@ -29,29 +29,52 @@ export default function CreateManualEventPage() {
 
   const handleCreateEvent = async () => {
     if (!title.trim()) {
-      showToast('Event title is required', 'error');
+      showToast('Note title is required', 'error');
       return;
     }
 
     try {
-      const newEvent: CalendarEvent = {
-        id: `event-manual-${Date.now()}`,
+      const noteId = `note-${Date.now()}`;
+      
+      // 1. Create and save the Note
+      const newNote: Note = {
+        id: noteId,
         title,
-        type: 'manual',
+        subtitle: 'Created via Create menu',
+        content: description ? `<p>${description.replace(/\n/g, '<br />')}</p>` : '<p></p>',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        tags: selectedTags,
+        difficulty: 'medium',
+        repetitions: 1,
+        easeFactor: 2.5,
+        previousInterval: 1,
+        next_review_date: date,
+        is_deleted: false,
+        deleted_at: null
+      };
+
+      await db.notes.save(newNote);
+
+      // 2. Create and save the CalendarEvent (linked as a review event)
+      const newEvent: CalendarEvent = {
+        id: `event-note-${noteId}-0`,
+        title: `${title} Review 1`,
+        type: 'review',
         date,
         time,
         tags: selectedTags,
-        description,
-        note_id: null,
+        description: `Spaced repetition review 1 for: ${title}`,
+        note_id: noteId,
         created_at: new Date().toISOString()
       };
 
       await db.events.save(newEvent);
-      showToast('Event created successfully!', 'success');
+      showToast('Note created and review scheduled!', 'success');
       router.push('/schedule');
     } catch (e) {
-      console.error('Error creating event:', e);
-      showToast('Failed to create event', 'error');
+      console.error('Error creating note:', e);
+      showToast('Failed to create note', 'error');
     }
   };
 
@@ -68,12 +91,12 @@ export default function CreateManualEventPage() {
         {/* Title Input Area */}
         <section className="flex flex-col gap-2">
           <label className="font-label-md text-xs text-on-surface-variant ml-1 font-semibold" htmlFor="event-title">
-            Event Title
+            Note Title
           </label>
           <input
             className="w-full bg-surface-container-low text-on-surface font-body-md text-sm rounded-xl border-none px-4 py-4 focus:ring-2 focus:ring-primary focus:bg-surface-container-highest transition-all shadow-[inset_0_2px_4px_rgba(0,0,0,0.02)] outline-none"
             id="event-title"
-            placeholder="e.g. Chemistry Final Review"
+            placeholder="e.g. Chemistry"
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -87,7 +110,7 @@ export default function CreateManualEventPage() {
               className="flex-grow py-2 rounded-lg bg-white shadow-sm font-label-md text-xs text-primary font-bold transition-all cursor-pointer"
               type="button"
             >
-              Manual Event
+              Notes
             </button>
             <button
               onClick={() => router.push('/create/review')}
@@ -109,7 +132,7 @@ export default function CreateManualEventPage() {
                 <span className="material-symbols-outlined icon-fill text-xl">calendar_today</span>
               </div>
               <div className="flex flex-col">
-                <span className="font-label-sm text-[10px] text-on-surface-variant font-bold">Date</span>
+                <span className="font-label-sm text-[10px] text-on-surface-variant font-bold">Suggested Date</span>
                 {isEditingDate ? (
                   <input
                     type="date"
@@ -214,12 +237,12 @@ export default function CreateManualEventPage() {
         {/* Description Input */}
         <section className="flex flex-col gap-2">
           <label className="font-label-md text-xs text-on-surface-variant ml-1 font-semibold" htmlFor="event-desc">
-            Notes / Description
+            Note Content
           </label>
           <textarea
             className="w-full bg-surface-container-low text-on-surface font-body-md text-sm rounded-xl border-none px-4 py-3 focus:ring-2 focus:ring-primary focus:bg-surface-container-highest transition-all resize-none shadow-[inset_0_2px_4px_rgba(0,0,0,0.02)] outline-none"
             id="event-desc"
-            placeholder="Add any specific topics to cover..."
+            placeholder="Write your note content here..."
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -253,7 +276,7 @@ export default function CreateManualEventPage() {
           className="w-full bg-primary text-on-primary py-3.5 rounded-full font-label-md text-sm font-semibold flex items-center justify-center gap-2 shadow-[0_8px_20px_rgba(60,90,170,0.2)] hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer"
           type="button"
         >
-          Create Event
+          Create Note
         </button>
       </div>
     </div>

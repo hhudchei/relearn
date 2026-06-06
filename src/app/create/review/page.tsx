@@ -184,7 +184,7 @@ export default function CreateNoteReviewPage() {
               className="flex-grow py-2 rounded-lg text-on-surface-variant font-label-md text-xs hover:bg-surface-variant/50 transition-all cursor-pointer font-semibold"
               type="button"
             >
-              Manual Event
+              Notes
             </button>
             <button
               className="flex-grow py-2 rounded-lg bg-white shadow-sm font-label-md text-xs text-primary font-bold transition-all cursor-pointer"
