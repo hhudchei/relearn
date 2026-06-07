@@ -90,7 +90,7 @@ const DEFAULT_NOTES: Note[] = [
     repetitions: 1,
     easeFactor: 2.5,
     previousInterval: 1,
-    next_review_date: new Date().toISOString().split('T')[0], // Due today
+    next_review_date: new Date().toLocaleDateString('en-CA'), // Due today
     is_deleted: false,
     deleted_at: null
   },
@@ -106,7 +106,7 @@ const DEFAULT_NOTES: Note[] = [
     repetitions: 2,
     easeFactor: 2.65,
     previousInterval: 3,
-    next_review_date: new Date(Date.now() + 86400000).toISOString().split('T')[0], // Due tomorrow
+    next_review_date: new Date(Date.now() + 86400000).toLocaleDateString('en-CA'), // Due tomorrow
     is_deleted: false,
     deleted_at: null
   },
@@ -122,7 +122,23 @@ const DEFAULT_NOTES: Note[] = [
     repetitions: 0,
     easeFactor: 2.5,
     previousInterval: 0,
-    next_review_date: new Date(Date.now() - 86400000).toISOString().split('T')[0], // Overdue (1 day ago)
+    next_review_date: new Date(Date.now() - 86400000).toLocaleDateString('en-CA'), // Overdue (1 day ago)
+    is_deleted: false,
+    deleted_at: null
+  },
+  {
+    id: 'note-4',
+    title: 'Chemistry Lab Homework',
+    subtitle: 'Acid-Base Titration Analysis',
+    content: `<h2>1. Objective</h2><p>To determine the concentration of an unknown hydrochloric acid solution by titrating it with a standardized sodium hydroxide solution using phenolphthalein as an indicator.</p><h2>2. Key Reactions</h2><p>HCl + NaOH &rarr; NaCl + H2O</p><h2>3. Observations</h2><p>The endpoint is reached when the solution turns a persistent light pink color.</p>`,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    tags: ['Science'],
+    difficulty: 'medium',
+    repetitions: 1,
+    easeFactor: 2.5,
+    previousInterval: 1,
+    next_review_date: new Date().toLocaleDateString('en-CA'), // Due today
     is_deleted: false,
     deleted_at: null
   }
@@ -131,24 +147,35 @@ const DEFAULT_NOTES: Note[] = [
 const DEFAULT_EVENTS: CalendarEvent[] = [
   {
     id: 'event-1',
-    title: 'Photosynthesis Cycle Review',
+    title: 'Photosynthesis Cycle Review 1',
     type: 'review',
-    date: new Date().toISOString().split('T')[0], // Today
+    date: new Date().toLocaleDateString('en-CA'), // Today
     time: '10:00',
     tags: ['Science'],
-    description: 'Active recall review session for Photosynthesis',
+    description: 'Spaced repetition review 1 for: Photosynthesis Cycle',
     note_id: 'note-1',
     created_at: new Date().toISOString()
   },
   {
     id: 'event-2',
-    title: 'Chemistry Lab Homework',
-    type: 'manual',
-    date: new Date().toISOString().split('T')[0], // Today
+    title: 'Chemistry Lab Homework Review 1',
+    type: 'review',
+    date: new Date().toLocaleDateString('en-CA'), // Today
     time: '14:30',
     tags: ['Science'],
-    description: 'Write up lab report for acid-base titration',
-    note_id: null,
+    description: 'Spaced repetition review 1 for: Chemistry Lab Homework',
+    note_id: 'note-4',
+    created_at: new Date().toISOString()
+  },
+  {
+    id: 'event-3',
+    title: 'Cellular Biology Overview Review 1',
+    type: 'review',
+    date: new Date(Date.now() - 86400000).toLocaleDateString('en-CA'), // Yesterday
+    time: '09:00',
+    tags: ['Science'],
+    description: 'Spaced repetition review 1 for: Cellular Biology Overview',
+    note_id: 'note-3',
     created_at: new Date().toISOString()
   }
 ];
@@ -585,3 +612,42 @@ export const db = {
     }
   }
 };
+
+// Self-healing migration for default seed data consistency
+if (typeof window !== 'undefined') {
+  try {
+    const rawNotes = localStorage.getItem(LOCAL_KEYS.NOTES);
+    if (rawNotes) {
+      const notes = JSON.parse(rawNotes) as Note[];
+      if (!notes.some(n => n.id === 'note-4')) {
+        const chemistryNote = DEFAULT_NOTES.find(n => n.id === 'note-4');
+        if (chemistryNote) {
+          notes.push(chemistryNote);
+          localStorage.setItem(LOCAL_KEYS.NOTES, JSON.stringify(notes));
+        }
+      }
+    }
+    const rawEvents = localStorage.getItem(LOCAL_KEYS.EVENTS);
+    if (rawEvents) {
+      const events = JSON.parse(rawEvents) as CalendarEvent[];
+      // Add event-3 if missing
+      if (!events.some(e => e.id === 'event-3')) {
+        const cbEvent = DEFAULT_EVENTS.find(e => e.id === 'event-3');
+        if (cbEvent) {
+          events.push(cbEvent);
+        }
+      }
+      // Update event-2 if note_id is null or type is manual
+      const ev2Idx = events.findIndex(e => e.id === 'event-2');
+      if (ev2Idx > -1 && (!events[ev2Idx].note_id || events[ev2Idx].type === 'manual')) {
+        const seedEv2 = DEFAULT_EVENTS.find(e => e.id === 'event-2');
+        if (seedEv2) {
+          events[ev2Idx] = seedEv2;
+        }
+      }
+      localStorage.setItem(LOCAL_KEYS.EVENTS, JSON.stringify(events));
+    }
+  } catch (e) {
+    console.error('Error migrating local seed data:', e);
+  }
+}
