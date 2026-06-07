@@ -12,11 +12,11 @@ export default function TagManagerPage() {
 
   // Form State
   const [tagName, setTagName] = useState('');
-  const [selectedColor, setSelectedColor] = useState<Tag['color']>('primary');
+  const [selectedColor, setSelectedColor] = useState<string>('primary');
   const [selectedIcon, setSelectedIcon] = useState('science');
 
   // Predefined color presets (with display hex codes)
-  const colorsList: { key: Tag['color']; hex: string }[] = [
+  const colorsList: { key: string; hex: string }[] = [
     { key: 'primary', hex: '#3c5aaa' },   // calm blue
     { key: 'secondary', hex: '#49654d' }, // green
     { key: 'tertiary', hex: '#715c00' },  // yellow/gold
@@ -92,14 +92,25 @@ export default function TagManagerPage() {
   );
 
   // Helper classes for tag rendering
-  const getTagStyleClasses = (colorKey: Tag['color']) => {
-    switch (colorKey) {
-      case 'primary': return 'bg-[#3c5aaa]/20 text-[#3c5aaa]';
-      case 'secondary': return 'bg-[#49654d]/20 text-[#49654d]';
-      case 'tertiary': return 'bg-[#715c00]/20 text-[#715c00]';
-      case 'outline': return 'bg-[#747682]/20 text-[#747682]';
-      case 'error': return 'bg-[#ba1a1a]/20 text-[#ba1a1a]';
-      default: return 'bg-slate-100 text-slate-600';
+  const getTagStyleDetails = (colorVal: string) => {
+    if (colorVal.startsWith('#')) {
+      return {
+        style: {
+          backgroundColor: `${colorVal}26`, // ~15% opacity background
+          color: colorVal,
+          borderColor: `${colorVal}40`
+        },
+        className: 'border'
+      };
+    }
+    
+    switch (colorVal) {
+      case 'primary': return { className: 'bg-[#3c5aaa]/20 text-[#3c5aaa] border-[#3c5aaa]/10 border' };
+      case 'secondary': return { className: 'bg-[#49654d]/20 text-[#49654d] border-[#49654d]/10 border' };
+      case 'tertiary': return { className: 'bg-[#715c00]/20 text-[#715c00] border-[#715c00]/10 border' };
+      case 'outline': return { className: 'bg-[#747682]/20 text-[#747682] border-[#747682]/10 border' };
+      case 'error': return { className: 'bg-[#ba1a1a]/20 text-[#ba1a1a] border-[#ba1a1a]/10 border' };
+      default: return { className: 'bg-slate-100 text-slate-600 border-slate-200 border' };
     }
   };
 
@@ -143,9 +154,17 @@ export default function TagManagerPage() {
                     className="flex items-center justify-between p-3.5 rounded-xl hover:bg-slate-50 transition-colors group border border-transparent hover:border-slate-100"
                   >
                     <div className="flex items-center gap-4">
-                      <div className={`w-10 h-10 rounded-full flex items-center justify-center ${getTagStyleClasses(tag.color)}`}>
-                        <span className="material-symbols-outlined text-lg icon-fill">{tag.icon}</span>
-                      </div>
+                      {(() => {
+                        const styleDetails = getTagStyleDetails(tag.color);
+                        return (
+                          <div 
+                            className={`w-10 h-10 rounded-full flex items-center justify-center ${styleDetails.className}`}
+                            style={styleDetails.style}
+                          >
+                            <span className="material-symbols-outlined text-lg icon-fill">{tag.icon}</span>
+                          </div>
+                        );
+                      })()}
                       <span className="font-label-md text-sm font-semibold text-on-surface">{tag.name}</span>
                     </div>
 
@@ -196,7 +215,7 @@ export default function TagManagerPage() {
               {/* Color Selection Presets */}
               <div>
                 <label className="block text-xs font-semibold text-on-surface-variant mb-3">Color</label>
-                <div className="flex gap-3 flex-wrap">
+                <div className="flex gap-3 items-center flex-wrap">
                   {colorsList.map((color) => (
                     <button
                       key={color.key}
@@ -209,6 +228,60 @@ export default function TagManagerPage() {
                       title={color.key}
                     />
                   ))}
+                  
+                  {/* Divider */}
+                  <div className="w-[1px] h-6 bg-slate-200 mx-1"></div>
+                  
+                  {/* Custom Color Wheel Picker */}
+                  <div className="relative flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!selectedColor.startsWith('#')) {
+                          setSelectedColor('#3c5aaa');
+                        }
+                        document.getElementById('custom-color-picker')?.click();
+                      }}
+                      style={{
+                        background: selectedColor.startsWith('#')
+                          ? selectedColor
+                          : 'linear-gradient(to right, red, orange, yellow, green, blue, indigo, violet)'
+                      }}
+                      className={`w-9 h-9 rounded-full cursor-pointer hover:scale-105 transition-transform border border-slate-200 flex items-center justify-center ${
+                        selectedColor.startsWith('#') ? 'ring-4 ring-offset-2 ring-primary' : ''
+                      }`}
+                      title="Custom Color"
+                    >
+                      <span className="material-symbols-outlined text-sm text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">
+                        colorize
+                      </span>
+                    </button>
+                    <input
+                      id="custom-color-picker"
+                      type="color"
+                      value={selectedColor.startsWith('#') ? selectedColor : '#3c5aaa'}
+                      onChange={(e) => setSelectedColor(e.target.value)}
+                      className="absolute w-0 h-0 opacity-0 pointer-events-none"
+                    />
+                    {selectedColor.startsWith('#') && (
+                      <input
+                        id="custom-hex-input"
+                        type="text"
+                        value={selectedColor}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val.startsWith('#') && val.length <= 7) {
+                            setSelectedColor(val);
+                          } else if (!val.startsWith('#') && val.length <= 6) {
+                            setSelectedColor('#' + val);
+                          }
+                        }}
+                        className="w-20 px-2 py-1 bg-slate-50 border border-slate-200 rounded text-xs font-mono text-slate-600 outline-none focus:ring-1 focus:ring-primary focus:border-primary uppercase"
+                        placeholder="#HEX"
+                        title="Enter hex code"
+                      />
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -235,10 +308,18 @@ export default function TagManagerPage() {
 
               {/* Live Preview badge */}
               <div className="mt-2 p-4 rounded-xl bg-slate-50 flex items-center justify-center border border-slate-100">
-                <div className={`flex items-center gap-1.5 px-4 py-2 rounded-full font-semibold text-xs shadow-sm ${getTagStyleClasses(selectedColor)}`}>
-                  <span className="material-symbols-outlined text-sm icon-fill">{selectedIcon}</span>
-                  <span>{tagName.trim() || 'Tag Preview'}</span>
-                </div>
+                {(() => {
+                  const styleDetails = getTagStyleDetails(selectedColor);
+                  return (
+                    <div 
+                      style={styleDetails.style}
+                      className={`flex items-center gap-1.5 px-4 py-2 rounded-full font-semibold text-xs shadow-sm ${styleDetails.className}`}
+                    >
+                      <span className="material-symbols-outlined text-sm icon-fill">{selectedIcon}</span>
+                      <span>{tagName.trim() || 'Tag Preview'}</span>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Submit Buttons */}

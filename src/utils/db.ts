@@ -8,7 +8,7 @@ export interface Tag {
   id: string;
   name: string;
   icon: string;
-  color: 'primary' | 'secondary' | 'tertiary' | 'outline' | 'error';
+  color: string;
   created_at: string;
 }
 
@@ -27,6 +27,7 @@ export interface Note {
   next_review_date: string; // ISO String date YYYY-MM-DD
   is_deleted: boolean;
   deleted_at: string | null;
+  scheduling_type?: 'one-off' | 'spaced';
 }
 
 export interface CalendarEvent {
@@ -39,6 +40,7 @@ export interface CalendarEvent {
   description: string;
   note_id: string | null;
   created_at: string;
+  completed?: boolean;
 }
 
 export interface StudyStats {
@@ -92,7 +94,8 @@ const DEFAULT_NOTES: Note[] = [
     previousInterval: 1,
     next_review_date: new Date().toLocaleDateString('en-CA'), // Due today
     is_deleted: false,
-    deleted_at: null
+    deleted_at: null,
+    scheduling_type: 'spaced'
   },
   {
     id: 'note-2',
@@ -108,7 +111,8 @@ const DEFAULT_NOTES: Note[] = [
     previousInterval: 3,
     next_review_date: new Date(Date.now() + 86400000).toLocaleDateString('en-CA'), // Due tomorrow
     is_deleted: false,
-    deleted_at: null
+    deleted_at: null,
+    scheduling_type: 'spaced'
   },
   {
     id: 'note-3',
@@ -124,7 +128,8 @@ const DEFAULT_NOTES: Note[] = [
     previousInterval: 0,
     next_review_date: new Date(Date.now() - 86400000).toLocaleDateString('en-CA'), // Overdue (1 day ago)
     is_deleted: false,
-    deleted_at: null
+    deleted_at: null,
+    scheduling_type: 'spaced'
   },
   {
     id: 'note-4',
@@ -140,7 +145,8 @@ const DEFAULT_NOTES: Note[] = [
     previousInterval: 1,
     next_review_date: new Date().toLocaleDateString('en-CA'), // Due today
     is_deleted: false,
-    deleted_at: null
+    deleted_at: null,
+    scheduling_type: 'one-off'
   }
 ];
 
@@ -154,7 +160,8 @@ const DEFAULT_EVENTS: CalendarEvent[] = [
     tags: ['Science'],
     description: 'Spaced repetition review 1 for: Photosynthesis Cycle',
     note_id: 'note-1',
-    created_at: new Date().toISOString()
+    created_at: new Date().toISOString(),
+    completed: false
   },
   {
     id: 'event-2',
@@ -165,7 +172,8 @@ const DEFAULT_EVENTS: CalendarEvent[] = [
     tags: ['Science'],
     description: 'Spaced repetition review 1 for: Chemistry Lab Homework',
     note_id: 'note-4',
-    created_at: new Date().toISOString()
+    created_at: new Date().toISOString(),
+    completed: false
   },
   {
     id: 'event-3',
@@ -176,7 +184,8 @@ const DEFAULT_EVENTS: CalendarEvent[] = [
     tags: ['Science'],
     description: 'Spaced repetition review 1 for: Cellular Biology Overview',
     note_id: 'note-3',
-    created_at: new Date().toISOString()
+    created_at: new Date().toISOString(),
+    completed: false
   }
 ];
 
@@ -617,35 +626,70 @@ export const db = {
 if (typeof window !== 'undefined') {
   try {
     const rawNotes = localStorage.getItem(LOCAL_KEYS.NOTES);
+    let migratedNotes: Note[] = [];
+    let notesChanged = false;
+
     if (rawNotes) {
       const notes = JSON.parse(rawNotes) as Note[];
+      
+      // Inject note-4 if missing
       if (!notes.some(n => n.id === 'note-4')) {
         const chemistryNote = DEFAULT_NOTES.find(n => n.id === 'note-4');
         if (chemistryNote) {
           notes.push(chemistryNote);
-          localStorage.setItem(LOCAL_KEYS.NOTES, JSON.stringify(notes));
+          notesChanged = true;
         }
       }
+
+      // Check and add scheduling_type if missing
+      notes.forEach(note => {
+        if (!note.scheduling_type) {
+          note.scheduling_type = note.id === 'note-4' ? 'one-off' : 'spaced';
+          notesChanged = true;
+        }
+      });
+
+      migratedNotes = notes;
+      if (notesChanged) {
+        localStorage.setItem(LOCAL_KEYS.NOTES, JSON.stringify(notes));
+      }
     }
+
     const rawEvents = localStorage.getItem(LOCAL_KEYS.EVENTS);
     if (rawEvents) {
       const events = JSON.parse(rawEvents) as CalendarEvent[];
+      let eventsChanged = false;
+
       // Add event-3 if missing
       if (!events.some(e => e.id === 'event-3')) {
         const cbEvent = DEFAULT_EVENTS.find(e => e.id === 'event-3');
         if (cbEvent) {
           events.push(cbEvent);
+          eventsChanged = true;
         }
       }
+
       // Update event-2 if note_id is null or type is manual
       const ev2Idx = events.findIndex(e => e.id === 'event-2');
       if (ev2Idx > -1 && (!events[ev2Idx].note_id || events[ev2Idx].type === 'manual')) {
         const seedEv2 = DEFAULT_EVENTS.find(e => e.id === 'event-2');
         if (seedEv2) {
-          events[ev2Idx] = seedEv2;
+          events[ev2Idx] = { ...seedEv2, completed: events[ev2Idx].completed ?? false };
+          eventsChanged = true;
         }
       }
-      localStorage.setItem(LOCAL_KEYS.EVENTS, JSON.stringify(events));
+
+      // Check and initialize completed property for all events
+      events.forEach(event => {
+        if (event.completed === undefined) {
+          event.completed = false;
+          eventsChanged = true;
+        }
+      });
+
+      if (eventsChanged) {
+        localStorage.setItem(LOCAL_KEYS.EVENTS, JSON.stringify(events));
+      }
     }
   } catch (e) {
     console.error('Error migrating local seed data:', e);

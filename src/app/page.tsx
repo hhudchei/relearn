@@ -22,7 +22,7 @@ const STUDY_QUOTES = [
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { showToast } = useAppShell();
+  const { showToast, tags } = useAppShell();
   const [dueNotes, setDueNotes] = useState<Note[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [quote, setQuote] = useState({ text: '', author: '' });
@@ -138,31 +138,71 @@ export default function DashboardPage() {
     router.push(`/library/${id}`);
   };
 
-  const getTagColorClass = (tagName: string) => {
-    // Return background colors matching the tags
-    const normalized = tagName.toLowerCase();
-    if (normalized === 'science' || normalized === 'biology') return 'bg-white/30 text-on-secondary-container';
-    if (normalized === 'literature') return 'bg-white/30 text-on-tertiary-container';
-    if (normalized === 'math' || normalized === 'physics') return 'bg-white/30 text-on-primary-container';
-    return 'bg-surface-variant text-on-surface-variant';
+  const getCardStyle = (note: Note) => {
+    const primaryTag = note.tags[0];
+    if (primaryTag) {
+      const matchedTag = tags.find(t => t.name.toLowerCase() === primaryTag.toLowerCase());
+      if (matchedTag) {
+        const colorVal = matchedTag.color;
+        if (colorVal.startsWith('#')) {
+          return {
+            style: {
+              backgroundColor: `${colorVal}14`, // ~8% opacity background
+              borderColor: `${colorVal}33`,     // ~20% opacity border
+              color: colorVal
+            },
+            className: 'border'
+          };
+        }
+        
+        switch (colorVal) {
+          case 'primary': return { className: 'bg-[#3c5aaa]/10 text-[#3c5aaa] border-[#3c5aaa]/20 border' };
+          case 'secondary': return { className: 'bg-[#49654d]/10 text-[#49654d] border-[#49654d]/20 border' };
+          case 'tertiary': return { className: 'bg-[#715c00]/10 text-[#715c00] border-[#715c00]/20 border' };
+          case 'outline': return { className: 'bg-[#747682]/10 text-[#747682] border-[#747682]/20 border' };
+          case 'error': return { className: 'bg-[#ba1a1a]/10 text-[#ba1a1a] border-[#ba1a1a]/20 border' };
+          default: return { className: 'bg-surface-container-high text-on-surface' };
+        }
+      }
+    }
+    return { className: 'bg-surface-container-high text-on-surface' };
   };
 
-  const getCardColorClass = (note: Note) => {
-    // Assign colors based on first tag or difficulty
-    const firstTag = note.tags[0]?.toLowerCase() || '';
-    if (firstTag === 'science' || firstTag === 'biology') return 'bg-secondary-container text-on-secondary-container';
-    if (firstTag === 'literature') return 'bg-tertiary-container/30 text-on-tertiary-container';
-    if (firstTag === 'math' || firstTag === 'physics') return 'bg-primary-container/20 text-on-primary-container border border-primary-container/30';
-    return 'bg-surface-container-high text-on-surface';
-  };
-
-  const getTagIcon = (tagName: string) => {
-    const normalized = tagName.toLowerCase();
-    if (normalized === 'science' || normalized === 'biology') return 'eco';
-    if (normalized === 'literature') return 'menu_book';
-    if (normalized === 'math' || normalized === 'physics') return 'calculate';
-    if (normalized === 'languages') return 'language';
-    return 'local_offer';
+  const getTagStyleDetails = (tagName: string) => {
+    const matchedTag = tags.find(t => t.name.toLowerCase() === tagName.toLowerCase());
+    if (matchedTag) {
+      const colorVal = matchedTag.color;
+      const icon = matchedTag.icon || 'local_offer';
+      
+      if (colorVal.startsWith('#')) {
+        return {
+          style: {
+            backgroundColor: `${colorVal}26`, // 15% opacity
+            color: colorVal,
+            borderColor: `${colorVal}40`
+          },
+          className: 'border',
+          icon
+        };
+      }
+      
+      let colorClass = 'bg-slate-100 text-slate-600 border-slate-200';
+      if (colorVal === 'primary') colorClass = 'bg-[#3c5aaa]/20 text-[#3c5aaa] border-[#3c5aaa]/10';
+      else if (colorVal === 'secondary') colorClass = 'bg-[#49654d]/20 text-[#49654d] border-[#49654d]/10';
+      else if (colorVal === 'tertiary') colorClass = 'bg-[#715c00]/20 text-[#715c00] border-[#715c00]/10';
+      else if (colorVal === 'outline') colorClass = 'bg-[#747682]/20 text-[#747682] border-[#747682]/10';
+      else if (colorVal === 'error') colorClass = 'bg-[#ba1a1a]/20 text-[#ba1a1a] border-[#ba1a1a]/10';
+      
+      return {
+        className: `border ${colorClass}`,
+        icon
+      };
+    }
+    
+    return {
+      className: 'bg-slate-100 text-slate-600 border-slate-200 border',
+      icon: 'local_offer'
+    };
   };
 
   return (
@@ -226,38 +266,45 @@ export default function DashboardPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-card-gap">
             {dueNotes.map((note, index) => {
               // Standard Grid Classes for visual hierarchy
-              let gridClass = getCardColorClass(note);
+              const cardStyle = getCardStyle(note);
+              let layoutClass = '';
               
               // Emphasize the second card on desktop (col-span-2) if there are multiple notes
               if (index === 1 && dueNotes.length > 2) {
-                gridClass += ' md:col-span-2';
+                layoutClass += ' md:col-span-2';
               }
               
               // Emphasize the third card (row-span-2)
               if (index === 2 && dueNotes.length > 3) {
-                gridClass += ' md:row-span-2';
+                layoutClass += ' md:row-span-2';
               }
 
               const primaryTag = note.tags[0] || 'Uncategorized';
+              const cardBgClass = cardStyle.style?.backgroundColor;
 
               return (
                 <article
                   key={note.id}
                   onClick={() => handleCardClick(note.id)}
-                  className={`${gridClass} rounded-2xl p-6 flex flex-col gap-4 shadow-soft hover:-translate-y-1 transition-transform cursor-pointer relative overflow-hidden group`}
+                  className={`${cardStyle.className} ${layoutClass} rounded-2xl p-6 flex flex-col gap-4 shadow-soft hover:-translate-y-1 transition-transform cursor-pointer relative overflow-hidden group`}
+                  style={cardStyle.style}
                 >
                   <div className="flex justify-between items-start z-10">
-                    <span className={`material-symbols-outlined p-2 rounded-lg ${
-                      gridClass.includes('bg-secondary-container') ? 'bg-white/40' : 
-                      gridClass.includes('bg-tertiary-container') ? 'bg-white/40' :
-                      gridClass.includes('bg-primary-container') ? 'bg-white/40' : 'bg-surface-variant'
-                    }`}>
+                    <span className="material-symbols-outlined p-2 rounded-lg" style={{ backgroundColor: cardBgClass ? `${cardBgClass}80` : 'rgba(255,255,255,0.4)' }}>
                       {note.difficulty === 'easy' ? 'sentiment_very_satisfied' : note.difficulty === 'hard' ? 'sentiment_dissatisfied' : 'sentiment_satisfied'}
                     </span>
-                    <span className={`font-label-sm text-xs px-3 py-1 rounded-full flex items-center gap-1 font-semibold ${getTagColorClass(primaryTag)}`}>
-                      <span className="material-symbols-outlined text-xs">{getTagIcon(primaryTag)}</span>
-                      {primaryTag}
-                    </span>
+                    {(() => {
+                      const styleDetails = getTagStyleDetails(primaryTag);
+                      return (
+                        <span 
+                          style={styleDetails.style}
+                          className={`font-label-sm text-xs px-3 py-1 rounded-full flex items-center gap-1 font-semibold ${styleDetails.className}`}
+                        >
+                          <span className="material-symbols-outlined text-xs">{styleDetails.icon}</span>
+                          {primaryTag}
+                        </span>
+                      );
+                    })()}
                   </div>
 
                   <div className="z-10 mt-2 flex-grow flex flex-col justify-between">

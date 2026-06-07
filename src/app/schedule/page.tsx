@@ -2,23 +2,26 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { db, CalendarEvent } from '@/utils/db';
+import { db, CalendarEvent, Note } from '@/utils/db';
 import { useAppShell } from '@/components/AppShell';
 
 export default function SchedulePage() {
   const router = useRouter();
-  const { showToast } = useAppShell();
+  const { showToast, tags } = useAppShell();
 
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [viewMode, setViewMode] = useState<'day' | 'week' | 'month'>('month');
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Fetch all calendar events on mount
+  // Fetch all calendar events and notes on mount
   useEffect(() => {
-    const loadEvents = async () => {
+    const loadEventsAndNotes = async () => {
       try {
+        const allNotes = await db.notes.getAll();
+        setNotes(allNotes);
         const allEvents = await db.events.getAll();
         setEvents(allEvents);
         // Run sync and repair proactively
@@ -29,7 +32,7 @@ export default function SchedulePage() {
         setLoading(false);
       }
     };
-    loadEvents();
+    loadEventsAndNotes();
   }, []);
 
   const formatDateLocal = (date: Date) => {
@@ -37,6 +40,138 @@ export default function SchedulePage() {
     const m = String(date.getMonth() + 1).padStart(2, '0');
     const d = String(date.getDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
+  };
+
+  const getEventDetails = (event: CalendarEvent) => {
+    // 1. Resolve primary tag color if event has tags
+    let hexColor = '';
+    let hasTagColor = false;
+    
+    if (event.tags && event.tags.length > 0) {
+      const primaryTagName = event.tags[0];
+      const matchedTag = tags.find(t => t.name.toLowerCase() === primaryTagName.toLowerCase());
+      if (matchedTag) {
+        const colorVal = matchedTag.color;
+        if (colorVal.startsWith('#')) {
+          hexColor = colorVal;
+        } else {
+          const presets: Record<string, string> = {
+            primary: '#3c5aaa',
+            secondary: '#49654d',
+            tertiary: '#715c00',
+            outline: '#747682',
+            error: '#ba1a1a'
+          };
+          hexColor = presets[colorVal] || '#747682';
+        }
+        hasTagColor = true;
+      }
+    }
+    
+    // 2. Fall back to event-type colors if no tag color is found
+    if (!hasTagColor) {
+      if (event.type === 'manual' || !event.note_id) {
+        hexColor = '#747682'; // Slate grey for manual
+      } else {
+        const linkedNote = notes.find(n => n.id === event.note_id);
+        const isSpaced = linkedNote ? (linkedNote.scheduling_type === 'spaced') : true;
+        hexColor = isSpaced ? '#3c5aaa' : '#715c00'; // Primary periwinkle vs Tertiary amber
+      }
+    }
+    
+    // 3. Determine icon and name based on type
+    let icon = 'calendar_month';
+    let typeName = 'Manual Event';
+    
+    if (event.type === 'review' && event.note_id) {
+      const linkedNote = notes.find(n => n.id === event.note_id);
+      const isSpaced = linkedNote ? (linkedNote.scheduling_type === 'spaced') : true;
+      icon = isSpaced ? 'sync' : 'sticky_note_2';
+      typeName = isSpaced ? 'Spaced Repetition' : 'One-off Review';
+    }
+
+    return {
+      icon,
+      typeName,
+      hexColor
+    };
+  };
+
+  const getTagStyleDetails = (tagName: string) => {
+    const matchedTag = tags.find(t => t.name.toLowerCase() === tagName.toLowerCase());
+    if (matchedTag) {
+      const colorVal = matchedTag.color;
+      const icon = matchedTag.icon || 'sell';
+      
+      if (colorVal.startsWith('#')) {
+        return {
+          style: {
+            backgroundColor: `${colorVal}26`, // 15% opacity
+            color: colorVal,
+            borderColor: `${colorVal}40`
+          },
+          className: 'border',
+          icon
+        };
+      }
+      
+      let colorClass = 'bg-slate-100 text-slate-600 border-slate-200';
+      if (colorVal === 'primary') colorClass = 'bg-[#3c5aaa]/20 text-[#3c5aaa] border-[#3c5aaa]/10';
+      else if (colorVal === 'secondary') colorClass = 'bg-[#49654d]/20 text-[#49654d] border-[#49654d]/10';
+      else if (colorVal === 'tertiary') colorClass = 'bg-[#715c00]/20 text-[#715c00] border-[#715c00]/10';
+      else if (colorVal === 'outline') colorClass = 'bg-[#747682]/20 text-[#747682] border-[#747682]/10';
+      else if (colorVal === 'error') colorClass = 'bg-[#ba1a1a]/20 text-[#ba1a1a] border-[#ba1a1a]/10';
+      
+      return {
+        className: `border ${colorClass}`,
+        icon
+      };
+    }
+    
+    return {
+      className: 'bg-slate-100 text-slate-600 border-slate-200 border',
+      icon: 'sell'
+    };
+  };
+
+  const handleToggleComplete = async (event: CalendarEvent) => {
+    try {
+      const updatedCompleted = !event.completed;
+      
+      // Update the event in database
+      const updatedEvent = { ...event, completed: updatedCompleted };
+      await db.events.save(updatedEvent);
+      
+      // Update local events state
+      setEvents(prev => prev.map(e => e.id === event.id ? updatedEvent : e));
+      
+      // If linked to a note, recalculate next_review_date
+      if (event.note_id && event.type === 'review') {
+        const allEvents = await db.events.getAll();
+        const noteEvents = allEvents.filter(e => e.note_id === event.note_id && e.type === 'review');
+        
+        // Find the earliest uncompleted event
+        const uncompletedNoteEvents = noteEvents
+          .filter(e => e.id === event.id ? !updatedCompleted : !e.completed)
+          .sort((a, b) => a.date.localeCompare(b.date));
+          
+        const nextReviewDate = uncompletedNoteEvents.length > 0 ? uncompletedNoteEvents[0].date : 'N/A';
+        
+        const note = await db.notes.getById(event.note_id);
+        if (note) {
+          note.next_review_date = nextReviewDate;
+          await db.notes.save(note);
+          
+          // Update local notes state
+          setNotes(prev => prev.map(n => n.id === note.id ? { ...n, next_review_date: nextReviewDate } : n));
+        }
+      }
+      
+      showToast(updatedCompleted ? 'Review marked as done!' : 'Review marked as incomplete', 'success');
+    } catch (e) {
+      console.error('Error toggling event completion:', e);
+      showToast('Failed to update event status', 'error');
+    }
   };
 
   // Synchronize calendar events with notes: update titles/tags and repair missing note_ids
@@ -247,7 +382,7 @@ export default function SchedulePage() {
       const cellDateStr = formatDateLocal(cellDate);
       const isSelected = formatDateLocal(selectedDate) === cellDateStr;
       const dateEvents = getEventsForDate(cellDate);
-      const isCompletedStudyDay = dateEvents.length > 0 && cellDate < new Date();
+      const isCompletedStudyDay = dateEvents.length > 0 && dateEvents.every(e => e.completed);
 
       let cellClass = 'bg-surface-container hover:bg-surface-variant text-on-surface';
       let textClass = 'text-on-surface';
@@ -271,26 +406,50 @@ export default function SchedulePage() {
           {/* Event Indicators for mobile (dots) */}
           {dateEvents.length > 0 && (
             <div className="flex gap-[2px] mt-1 md:hidden">
-              {dateEvents.slice(0, 3).map((e) => (
-                <div
-                  key={e.id}
-                  className="w-1.5 h-1.5 rounded-full bg-primary"
-                />
-              ))}
+              {dateEvents.slice(0, 3).map((e) => {
+                const details = getEventDetails(e);
+                return (
+                  <div
+                    key={e.id}
+                    className="w-1.5 h-1.5 rounded-full"
+                    style={{ backgroundColor: e.completed ? '#49654d' : details.hexColor }}
+                  />
+                );
+              })}
             </div>
           )}
 
           {/* Event Pills for Desktop */}
           {dateEvents.length > 0 && (
             <div className="hidden md:flex flex-col w-full gap-0.5 mt-1">
-              {dateEvents.slice(0, 2).map((e) => (
-                <div
-                  key={e.id}
-                  className="text-[9px] px-1 rounded truncate leading-tight font-semibold bg-primary-container text-on-primary-container"
-                >
-                  {e.title}
-                </div>
-              ))}
+              {dateEvents.slice(0, 2).map((e) => {
+                const details = getEventDetails(e);
+                
+                if (e.completed) {
+                  return (
+                    <div
+                      key={e.id}
+                      className="text-[9px] px-1 rounded truncate leading-tight font-semibold border bg-secondary-container text-on-secondary-container opacity-60 line-through"
+                    >
+                      {e.title}
+                    </div>
+                  );
+                }
+                
+                return (
+                  <div
+                    key={e.id}
+                    className="text-[9px] px-1 rounded truncate leading-tight font-semibold border"
+                    style={{
+                      backgroundColor: `${details.hexColor}26`,
+                      color: details.hexColor,
+                      borderColor: `${details.hexColor}40`
+                    }}
+                  >
+                    {e.title}
+                  </div>
+                );
+              })}
               {dateEvents.length > 2 && (
                 <div className="text-[8px] text-center text-outline leading-tight font-bold">
                   +{dateEvents.length - 2} more
@@ -331,46 +490,85 @@ export default function SchedulePage() {
 
     return (
       <div className="flex flex-col gap-3 mt-4">
-        {dayEvents.map((event) => (
-          <div
-            key={event.id}
-            onClick={() => event.note_id && router.push(`/library/${event.note_id}`)}
-            className={`glass-panel rounded-xl p-4 flex gap-4 items-start border border-slate-100 relative overflow-hidden shadow-soft transition-all hover:-translate-y-0.5 ${
-              event.note_id ? 'cursor-pointer hover:border-primary/20' : ''
-            }`}
-          >
-            <div className="absolute left-0 top-0 bottom-0 w-1.5 rounded-l-xl bg-primary" />
-            <div className="flex flex-col items-center justify-center min-w-[50px] font-semibold text-xs text-on-surface">
-              <span>{event.time}</span>
-              <span className="text-[10px] text-outline uppercase">
-                {parseInt(event.time.split(':')[0]) >= 12 ? 'PM' : 'AM'}
-              </span>
-            </div>
-            <div className="flex-1">
-              <h4 className="font-body-md text-sm font-bold text-on-surface leading-tight flex items-center gap-1">
-                {event.type === 'review' && (
-                  <span className="material-symbols-outlined text-xs text-primary font-bold" title="Review Event">
-                    sync
-                  </span>
+        {dayEvents.map((event) => {
+          const details = getEventDetails(event);
+          return (
+            <div
+              key={event.id}
+              onClick={() => event.note_id && router.push(`/library/${event.note_id}`)}
+              className={`glass-panel rounded-xl p-4 flex gap-4 items-start border relative overflow-hidden shadow-soft transition-all hover:-translate-y-0.5 ${
+                event.note_id ? 'cursor-pointer hover:border-slate-300' : ''
+              } ${event.completed ? 'opacity-65' : ''}`}
+              style={{ borderColor: `${details.hexColor}33` }}
+            >
+              <div 
+                className="absolute left-0 top-0 bottom-0 w-1.5 rounded-l-xl" 
+                style={{ backgroundColor: details.hexColor }}
+              />
+              <div className="flex flex-col items-center justify-center min-w-[50px] font-semibold text-xs text-on-surface">
+                <span>{event.time}</span>
+                <span className="text-[10px] text-outline uppercase">
+                  {parseInt(event.time.split(':')[0]) >= 12 ? 'PM' : 'AM'}
+                </span>
+              </div>
+              <div className="flex-1">
+                <h4 className={`font-body-md text-sm font-bold text-on-surface leading-tight flex items-center gap-1.5 ${
+                  event.completed ? 'line-through text-outline' : ''
+                }`}>
+                  {event.type === 'review' && (
+                    <span 
+                      className="material-symbols-outlined text-xs font-bold" 
+                      style={{ color: details.hexColor }}
+                      title={details.typeName}
+                    >
+                      {details.icon}
+                    </span>
+                  )}
+                  {event.title}
+                </h4>
+                <p className="font-body-md text-xs text-outline mt-1 font-medium">
+                  {event.description}
+                </p>
+                {event.tags.length > 0 && (
+                  <div className="flex gap-1.5 mt-2.5 flex-wrap">
+                    {event.tags.map((t, i) => {
+                      const styleDetails = getTagStyleDetails(t);
+                      return (
+                        <div 
+                          key={i} 
+                          style={styleDetails.style}
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${styleDetails.className}`}
+                        >
+                          <span className="material-symbols-outlined text-[10px] font-semibold">{styleDetails.icon}</span>
+                          {t}
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
-                {event.title}
-              </h4>
-              <p className="font-body-md text-xs text-outline mt-1 font-medium">
-                {event.description}
-              </p>
-              {event.tags.length > 0 && (
-                <div className="flex gap-1.5 mt-2.5 flex-wrap">
-                  {event.tags.map((t, i) => (
-                    <div key={i} className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${getEventTagColorClass(t)}`}>
-                      <span className="material-symbols-outlined text-[10px] font-semibold">sell</span>
-                      {t}
-                    </div>
-                  ))}
-                </div>
-              )}
+              </div>
+              
+              {/* Mark as Done Checkbox */}
+              <div className="flex items-center justify-center self-center pl-1">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleToggleComplete(event);
+                  }}
+                  className={`w-7 h-7 rounded-full flex items-center justify-center border-2 transition-all cursor-pointer ${
+                    event.completed
+                      ? 'bg-secondary border-secondary text-white shadow-sm'
+                      : 'border-slate-200 hover:border-secondary hover:text-secondary text-transparent'
+                  }`}
+                  title={event.completed ? 'Mark as incomplete' : 'Mark as completed'}
+                >
+                  <span className="material-symbols-outlined text-base font-bold">check</span>
+                </button>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     );
   };
@@ -428,7 +626,6 @@ export default function SchedulePage() {
   };
 
   const renderDayView = () => {
-    const dayEvents = getSelectedDayEvents();
     return (
       <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-soft flex flex-col gap-4">
         <div className="flex justify-between items-center pb-3 border-b border-slate-100">
@@ -451,40 +648,7 @@ export default function SchedulePage() {
           </div>
         </div>
 
-        {dayEvents.length === 0 ? (
-          <div className="py-12 text-center text-outline flex flex-col items-center justify-center gap-2">
-            <span className="material-symbols-outlined text-4xl">event_available</span>
-            <p className="font-semibold text-sm">No tasks or reviews scheduled for today.</p>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-4">
-            {dayEvents.map((event) => (
-              <div
-                key={event.id}
-                onClick={() => event.note_id && router.push(`/library/${event.note_id}`)}
-                className={`flex items-start gap-4 p-4 border border-slate-100 rounded-xl transition-all relative overflow-hidden shadow-sm ${
-                  event.note_id ? 'cursor-pointer hover:border-primary/20' : ''
-                }`}
-              >
-                <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-primary" />
-                <div className="text-xs font-bold text-on-surface min-w-[50px]">
-                  {event.time}
-                </div>
-                <div className="flex-1">
-                  <h4 className="text-sm font-bold text-on-surface flex items-center gap-1">
-                    {event.type === 'review' && (
-                      <span className="material-symbols-outlined text-xs text-primary font-bold" title="Review Event">
-                        sync
-                      </span>
-                    )}
-                    {event.title}
-                  </h4>
-                  <p className="text-xs text-outline mt-1 font-medium">{event.description}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        {renderAgendaList()}
       </div>
     );
   };

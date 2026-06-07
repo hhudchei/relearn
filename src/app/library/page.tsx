@@ -12,6 +12,7 @@ export default function LibraryPage() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [selectedType, setSelectedType] = useState<'all' | 'spaced' | 'one-off'>('all');
   const [loading, setLoading] = useState(true);
 
   // Scroll and shadow state for horizontal tags filter
@@ -58,7 +59,7 @@ export default function LibraryPage() {
     loadNotes();
   }, []);
 
-  // Filter notes based on search query and selected tag
+  // Filter notes based on search query, selected tag, and selected type
   const filteredNotes = notes.filter((note) => {
     const matchesSearch =
       note.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -66,8 +67,11 @@ export default function LibraryPage() {
       note.content.toLowerCase().includes(searchQuery.toLowerCase());
 
     const matchesTag = selectedTag ? note.tags.includes(selectedTag) : true;
+    
+    const noteType = note.scheduling_type || 'spaced';
+    const matchesType = selectedType === 'all' ? true : noteType === selectedType;
 
-    return matchesSearch && matchesTag;
+    return matchesSearch && matchesTag && matchesType;
   });
 
   const getTagColorClass = (tagName: string) => {
@@ -88,10 +92,25 @@ export default function LibraryPage() {
   };
 
   const formatReviewDate = (dateStr: string) => {
-    if (!dateStr) return <span>Not scheduled</span>;
+    if (!dateStr || dateStr === 'N/A') {
+      return <span className="text-secondary font-bold">Review: Completed</span>;
+    }
     
-    const [year, month, day] = dateStr.split('-').map(Number);
+    const parts = dateStr.split('-');
+    if (parts.length !== 3) {
+      return <span className="text-secondary font-bold">Review: Completed</span>;
+    }
+    
+    const [year, month, day] = parts.map(Number);
+    if (isNaN(year) || isNaN(month) || isNaN(day)) {
+      return <span className="text-secondary font-bold">Review: Completed</span>;
+    }
+    
     const reviewDate = new Date(year, month - 1, day);
+    if (isNaN(reviewDate.getTime())) {
+      return <span className="text-secondary font-bold">Review: Completed</span>;
+    }
+    
     reviewDate.setHours(0, 0, 0, 0);
 
     const today = new Date();
@@ -117,6 +136,43 @@ export default function LibraryPage() {
         </span>
       );
     }
+  };
+
+  const getTagStyleDetails = (tagName: string) => {
+    const matchedTag = tags.find(t => t.name.toLowerCase() === tagName.toLowerCase());
+    if (matchedTag) {
+      const colorVal = matchedTag.color;
+      const icon = matchedTag.icon || 'local_offer';
+      
+      if (colorVal.startsWith('#')) {
+        return {
+          style: {
+            backgroundColor: `${colorVal}26`, // 15% opacity
+            color: colorVal,
+            borderColor: `${colorVal}40`
+          },
+          className: 'border',
+          icon
+        };
+      }
+      
+      let colorClass = 'bg-slate-100 text-slate-600 border-slate-200';
+      if (colorVal === 'primary') colorClass = 'bg-[#3c5aaa]/20 text-[#3c5aaa] border-[#3c5aaa]/10';
+      else if (colorVal === 'secondary') colorClass = 'bg-[#49654d]/20 text-[#49654d] border-[#49654d]/10';
+      else if (colorVal === 'tertiary') colorClass = 'bg-[#715c00]/20 text-[#715c00] border-[#715c00]/10';
+      else if (colorVal === 'outline') colorClass = 'bg-[#747682]/20 text-[#747682] border-[#747682]/10';
+      else if (colorVal === 'error') colorClass = 'bg-[#ba1a1a]/20 text-[#ba1a1a] border-[#ba1a1a]/10';
+      
+      return {
+        className: `border ${colorClass}`,
+        icon
+      };
+    }
+    
+    return {
+      className: 'bg-slate-100 text-slate-600 border-slate-200 border',
+      icon: 'local_offer'
+    };
   };
 
   return (
@@ -213,6 +269,45 @@ export default function LibraryPage() {
         </div>
       </div>
 
+      {/* Note Type Filter Switcher */}
+      <div className="flex flex-col gap-2">
+        <label className="font-label-md text-xs text-on-surface-variant pl-1 font-semibold">Filter by type</label>
+        <div className="flex p-1 bg-surface-container rounded-xl self-start">
+          <button
+            onClick={() => setSelectedType('all')}
+            className={`px-4 py-1.5 rounded-lg font-label-md text-xs font-semibold transition-all cursor-pointer ${
+              selectedType === 'all'
+                ? 'bg-white text-primary shadow-sm font-bold'
+                : 'text-on-surface-variant hover:text-primary'
+            }`}
+          >
+            All Types
+          </button>
+          <button
+            onClick={() => setSelectedType('spaced')}
+            className={`px-4 py-1.5 rounded-lg font-label-md text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+              selectedType === 'spaced'
+                ? 'bg-white text-primary shadow-sm font-bold'
+                : 'text-on-surface-variant hover:text-primary'
+            }`}
+          >
+            <span className="material-symbols-outlined text-xs">sync</span>
+            Spaced Repetition
+          </button>
+          <button
+            onClick={() => setSelectedType('one-off')}
+            className={`px-4 py-1.5 rounded-lg font-label-md text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+              selectedType === 'one-off'
+                ? 'bg-white text-primary shadow-sm font-bold'
+                : 'text-on-surface-variant hover:text-primary'
+            }`}
+          >
+            <span className="material-symbols-outlined text-xs">sticky_note_2</span>
+            One-off Review
+          </button>
+        </div>
+      </div>
+
       {/* Results Stats */}
       <div className="flex justify-between items-center px-1 text-xs text-on-surface-variant font-semibold">
         <span>{filteredNotes.length} {filteredNotes.length === 1 ? 'Note' : 'Notes'} found</span>
@@ -238,11 +333,12 @@ export default function LibraryPage() {
             <h4 className="font-headline-md text-lg font-semibold text-on-surface">No notes found</h4>
             <p className="text-on-surface-variant text-sm mt-1">Try resetting your search query or tag filters, or write a new note.</p>
           </div>
-          {(searchQuery || selectedTag) && (
+          {(searchQuery || selectedTag || selectedType !== 'all') && (
             <button
               onClick={() => {
                 setSearchQuery('');
                 setSelectedTag(null);
+                setSelectedType('all');
               }}
               className="px-6 py-2.5 bg-surface-container text-on-surface rounded-full text-sm font-semibold border border-slate-200"
             >
@@ -260,14 +356,34 @@ export default function LibraryPage() {
                 onClick={() => router.push(`/library/${note.id}`)}
                 className="bg-surface-container-lowest hover:bg-surface-container-lowest/80 rounded-2xl p-6 flex flex-col gap-4 shadow-soft border border-surface-container hover:border-primary/20 transition-all cursor-pointer group"
               >
-                <div className="flex justify-between items-start">
-                  <span className="text-[10px] text-outline font-bold font-epilogue uppercase tracking-wider">
-                    {new Date(note.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                  </span>
-                  <span className={`font-label-sm text-xs px-2.5 py-1 rounded-full flex items-center gap-1 font-semibold ${getTagColorClass(primaryTag)}`}>
-                    <span className="material-symbols-outlined text-xs">{getTagIcon(primaryTag)}</span>
-                    {primaryTag}
-                  </span>
+                <div className="flex justify-between items-center">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] text-outline font-bold font-epilogue uppercase tracking-wider">
+                      {new Date(note.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                    </span>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1 font-bold ${
+                      (note.scheduling_type || 'spaced') === 'spaced'
+                        ? 'bg-primary-container/30 text-primary'
+                        : 'bg-tertiary-container/30 text-tertiary'
+                    }`}>
+                      <span className="material-symbols-outlined text-[12px] font-bold">
+                        {(note.scheduling_type || 'spaced') === 'spaced' ? 'sync' : 'sticky_note_2'}
+                      </span>
+                      {(note.scheduling_type || 'spaced') === 'spaced' ? 'Spaced' : 'One-off'}
+                    </span>
+                  </div>
+                  {(() => {
+                    const styleDetails = getTagStyleDetails(primaryTag);
+                    return (
+                      <span 
+                        style={styleDetails.style}
+                        className={`font-label-sm text-xs px-2.5 py-1 rounded-full flex items-center gap-1 font-semibold ${styleDetails.className}`}
+                      >
+                        <span className="material-symbols-outlined text-xs">{styleDetails.icon}</span>
+                        {primaryTag}
+                      </span>
+                    );
+                  })()}
                 </div>
 
                 <div className="flex flex-col gap-1.5 flex-grow">

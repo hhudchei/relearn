@@ -33,6 +33,36 @@ export default function CreateManualEventPage() {
   const [currentCalendarYear, setCurrentCalendarYear] = useState(new Date().getFullYear());
   const [milestones, setMilestones] = useState<Date[]>([]);
 
+  // Scroll and shadow state for horizontal tags selector
+  const tagContainerRef = React.useRef<HTMLDivElement>(null);
+  const [showLeftShadow, setShowLeftShadow] = useState(false);
+  const [showRightShadow, setShowRightShadow] = useState(false);
+
+  const checkScroll = () => {
+    const container = tagContainerRef.current;
+    if (container) {
+      const { scrollLeft, scrollWidth, clientWidth } = container;
+      setShowLeftShadow(scrollLeft > 5);
+      setShowRightShadow(scrollLeft < scrollWidth - clientWidth - 5);
+    }
+  };
+
+  useEffect(() => {
+    const container = tagContainerRef.current;
+    if (container) {
+      checkScroll();
+      container.addEventListener('scroll', checkScroll);
+      window.addEventListener('resize', checkScroll);
+      
+      const timer = setTimeout(checkScroll, 150);
+      return () => {
+        container.removeEventListener('scroll', checkScroll);
+        window.removeEventListener('resize', checkScroll);
+        clearTimeout(timer);
+      };
+    }
+  }, [tags]);
+
   // Update milestones preview calendar
   useEffect(() => {
     const sDate = new Date(startDate);
@@ -95,6 +125,38 @@ export default function CreateManualEventPage() {
     }
   };
 
+  const getTagStyleDetails = (tag: Tag, isSelected: boolean) => {
+    const colorVal = tag.color;
+    
+    if (isSelected) {
+      if (colorVal.startsWith('#')) {
+        return {
+          style: {
+            backgroundColor: `${colorVal}26`, // 15% opacity
+            color: colorVal,
+            borderColor: `${colorVal}60`
+          },
+          className: 'border-2'
+        };
+      }
+      
+      let colorClass = 'bg-secondary-container text-on-secondary-container border-secondary/20';
+      if (colorVal === 'primary') colorClass = 'bg-[#3c5aaa]/20 text-[#3c5aaa] border-[#3c5aaa]/40';
+      else if (colorVal === 'secondary') colorClass = 'bg-[#49654d]/20 text-[#49654d] border-[#49654d]/40';
+      else if (colorVal === 'tertiary') colorClass = 'bg-[#715c00]/20 text-[#715c00] border-[#715c00]/40';
+      else if (colorVal === 'outline') colorClass = 'bg-[#747682]/20 text-[#747682] border-[#747682]/40';
+      else if (colorVal === 'error') colorClass = 'bg-[#ba1a1a]/20 text-[#ba1a1a] border-[#ba1a1a]/40';
+      
+      return {
+        className: `border-2 ${colorClass}`
+      };
+    }
+    
+    return {
+      className: 'bg-surface-container-low text-on-surface-variant border-2 border-transparent hover:bg-surface-variant'
+    };
+  };
+
   const handleCreateEvent = async () => {
     if (!title.trim()) {
       showToast('Note title is required', 'error');
@@ -122,7 +184,8 @@ export default function CreateManualEventPage() {
           previousInterval: 1,
           next_review_date: date,
           is_deleted: false,
-          deleted_at: null
+          deleted_at: null,
+          scheduling_type: 'one-off'
         };
 
         const newEvent: CalendarEvent = {
@@ -134,7 +197,8 @@ export default function CreateManualEventPage() {
           tags: selectedTags,
           description: `Spaced repetition review 1 for: ${title}`,
           note_id: noteId,
-          created_at: new Date().toISOString()
+          created_at: new Date().toISOString(),
+          completed: false
         };
         reviewEvents.push(newEvent);
       } else {
@@ -189,7 +253,8 @@ export default function CreateManualEventPage() {
           previousInterval: prevInt,
           next_review_date: nextReviewDate,
           is_deleted: false,
-          deleted_at: null
+          deleted_at: null,
+          scheduling_type: 'spaced'
         };
 
         const isGuestMode = localStorage.getItem('relearn_storage_mode') === 'guest';
@@ -214,7 +279,8 @@ export default function CreateManualEventPage() {
             tags: selectedTags,
             description: `Spaced repetition review ${i + 1} for: ${title}`,
             note_id: noteId,
-            created_at: new Date().toISOString()
+            created_at: new Date().toISOString(),
+            completed: false
           };
           reviewEvents.push(newEvent);
         }
@@ -631,34 +697,53 @@ export default function CreateManualEventPage() {
         {/* Study Tags scroll bar */}
         <section className="flex flex-col gap-3 -mx-6 px-6">
           <label className="font-label-md text-xs text-on-surface-variant ml-1 font-semibold">Study Tags</label>
-          <div className="flex gap-2.5 overflow-x-auto pb-2 pr-6">
-            {tags.map((tag) => {
-              const isSelected = selectedTags.includes(tag.name);
-              return (
-                <button
-                  key={tag.id}
-                  type="button"
-                  onClick={() => handleToggleTag(tag.name)}
-                  className={`flex items-center gap-1.5 px-4 py-2 rounded-full font-label-md text-xs whitespace-nowrap transition-all border cursor-pointer font-semibold ${
-                    isSelected
-                      ? 'bg-secondary-container text-on-secondary-container border-secondary/20 shadow-sm'
-                      : 'bg-surface-container-low text-on-surface-variant border-transparent hover:bg-surface-variant'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-[16px]">{tag.icon}</span>
-                  {tag.name}
-                </button>
-              );
-            })}
-            
-            <button
-              type="button"
-              onClick={() => router.push('/tags')}
-              className="flex items-center gap-1 bg-surface-container-low text-primary px-4 py-2 rounded-full font-label-md text-xs whitespace-nowrap border border-dashed border-primary hover:bg-primary-fixed transition-all cursor-pointer font-semibold"
+          <div className="relative">
+            {/* Left Shadow Indicator */}
+            {showLeftShadow && (
+              <div className="absolute left-0 top-0 bottom-2 w-10 bg-gradient-to-r from-white to-transparent pointer-events-none z-10 animate-fade-in" />
+            )}
+            {/* Right Shadow Indicator */}
+            {showRightShadow && (
+              <div className="absolute right-0 top-0 bottom-2 w-10 bg-gradient-to-l from-white to-transparent pointer-events-none z-10 animate-fade-in" />
+            )}
+            <div
+              ref={tagContainerRef}
+              onWheel={(e) => {
+                const container = tagContainerRef.current;
+                if (container) {
+                  // Prevent vertical scroll of the page when scrolling over the horizontal tags list
+                  e.preventDefault();
+                  container.scrollLeft += e.deltaY;
+                }
+              }}
+              className="flex gap-2.5 overflow-x-auto pb-2 pr-6 custom-scrollbar"
             >
-              <span className="material-symbols-outlined text-[16px]">add</span>
-              New Tag
-            </button>
+              {tags.map((tag) => {
+                const isSelected = selectedTags.includes(tag.name);
+                const styleDetails = getTagStyleDetails(tag, isSelected);
+                return (
+                  <button
+                    key={tag.id}
+                    type="button"
+                    onClick={() => handleToggleTag(tag.name)}
+                    style={styleDetails.style}
+                    className={`flex items-center gap-1.5 px-4 py-2 rounded-full font-label-md text-xs whitespace-nowrap transition-all cursor-pointer font-semibold ${styleDetails.className}`}
+                  >
+                    <span className="material-symbols-outlined text-[16px]">{tag.icon}</span>
+                    {tag.name}
+                  </button>
+                );
+              })}
+              
+              <button
+                type="button"
+                onClick={() => router.push('/tags')}
+                className="flex items-center gap-1 bg-surface-container-low text-primary px-4 py-2 rounded-full font-label-md text-xs whitespace-nowrap border border-dashed border-primary hover:bg-primary-fixed transition-all cursor-pointer font-semibold"
+              >
+                <span className="material-symbols-outlined text-[16px]">add</span>
+                New Tag
+              </button>
+            </div>
           </div>
         </section>
 
