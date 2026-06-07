@@ -218,8 +218,7 @@ export default function LibraryPage() {
         <span>{filteredNotes.length} {filteredNotes.length === 1 ? 'Note' : 'Notes'} found</span>
         <button
           onClick={() => {
-            const id = `note-${Date.now()}`;
-            router.push(`/library/${id}?new=true`);
+            router.push('/create/manual');
           }}
           className="text-primary hover:underline flex items-center gap-1"
         >
