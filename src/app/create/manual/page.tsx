@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { db, Note, CalendarEvent, Tag } from '@/utils/db';
 import { useAppShell } from '@/components/AppShell';
+import { calculateNextReview, getPreviewMilestones, getBackwardMilestones } from '@/utils/scheduler';
 
 export default function CreateManualEventPage() {
   const router = useRouter();
@@ -18,6 +19,73 @@ export default function CreateManualEventPage() {
 
   const [isEditingDate, setIsEditingDate] = useState(false);
   const [isEditingTime, setIsEditingTime] = useState(false);
+
+  // Note mechanics toggle states
+  const [creationType, setCreationType] = useState<'one-off' | 'spaced'>('one-off');
+  const [planningMode, setPlanningMode] = useState<'forward' | 'backward'>('forward');
+  const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('medium');
+  const [deadlineDate, setDeadlineDate] = useState('');
+  const [startDate, setStartDate] = useState(new Date().toLocaleDateString('en-CA'));
+  const [isEditingStartDate, setIsEditingStartDate] = useState(false);
+
+  // Calendar states
+  const [currentCalendarMonth, setCurrentCalendarMonth] = useState(new Date().getMonth());
+  const [currentCalendarYear, setCurrentCalendarYear] = useState(new Date().getFullYear());
+  const [milestones, setMilestones] = useState<Date[]>([]);
+
+  // Update milestones preview calendar
+  useEffect(() => {
+    const sDate = new Date(startDate);
+    if (planningMode === 'backward' && deadlineDate) {
+      const deadline = new Date(deadlineDate);
+      if (!isNaN(deadline.getTime())) {
+        const previewDates = getBackwardMilestones(difficulty, deadline, sDate);
+        setMilestones(previewDates);
+        return;
+      }
+    }
+    const previewDates = getPreviewMilestones(difficulty, sDate);
+    setMilestones(previewDates);
+  }, [difficulty, planningMode, deadlineDate, startDate]);
+
+  // Adjust calendar view to match dates
+  useEffect(() => {
+    if (deadlineDate) {
+      const d = new Date(deadlineDate);
+      if (!isNaN(d.getTime())) {
+        setCurrentCalendarMonth(d.getMonth());
+        setCurrentCalendarYear(d.getFullYear());
+      }
+    }
+  }, [deadlineDate]);
+
+  useEffect(() => {
+    if (startDate) {
+      const d = new Date(startDate);
+      if (!isNaN(d.getTime())) {
+        setCurrentCalendarMonth(d.getMonth());
+        setCurrentCalendarYear(d.getFullYear());
+      }
+    }
+  }, [startDate]);
+
+  const handlePrevMonth = () => {
+    if (currentCalendarMonth === 0) {
+      setCurrentCalendarMonth(11);
+      setCurrentCalendarYear((prev) => prev - 1);
+    } else {
+      setCurrentCalendarMonth((prev) => prev - 1);
+    }
+  };
+
+  const handleNextMonth = () => {
+    if (currentCalendarMonth === 11) {
+      setCurrentCalendarMonth(0);
+      setCurrentCalendarYear((prev) => prev + 1);
+    } else {
+      setCurrentCalendarMonth((prev) => prev + 1);
+    }
+  };
 
   const handleToggleTag = (tagName: string) => {
     if (selectedTags.includes(tagName)) {
@@ -35,41 +103,128 @@ export default function CreateManualEventPage() {
 
     try {
       const noteId = `note-${Date.now()}`;
-      
-      // 1. Create and save the Note
-      const newNote: Note = {
-        id: noteId,
-        title,
-        subtitle: 'Created via Create menu',
-        content: description ? `<p>${description.replace(/\n/g, '<br />')}</p>` : '<p></p>',
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        tags: selectedTags,
-        difficulty: 'medium',
-        repetitions: 1,
-        easeFactor: 2.5,
-        previousInterval: 1,
-        next_review_date: date,
-        is_deleted: false,
-        deleted_at: null
-      };
+      let newNote: Note;
+      let reviewEvents: CalendarEvent[] = [];
+
+      if (creationType === 'one-off') {
+        // One-off review note (Single Event)
+        newNote = {
+          id: noteId,
+          title,
+          subtitle: 'Created via Create menu (One-off)',
+          content: description ? `<p>${description.replace(/\n/g, '<br />')}</p>` : '<p></p>',
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          tags: selectedTags,
+          difficulty: 'medium',
+          repetitions: 1,
+          easeFactor: 2.5,
+          previousInterval: 1,
+          next_review_date: date,
+          is_deleted: false,
+          deleted_at: null
+        };
+
+        const newEvent: CalendarEvent = {
+          id: `event-note-${noteId}-0`,
+          title: `${title} Review 1`,
+          type: 'review',
+          date,
+          time,
+          tags: selectedTags,
+          description: `Spaced repetition review 1 for: ${title}`,
+          note_id: noteId,
+          created_at: new Date().toISOString()
+        };
+        reviewEvents.push(newEvent);
+      } else {
+        // Spaced Repetition Note (SM-2 milestones)
+        let nextReviewDate = '';
+        let reps = 0;
+        let ef = 2.5;
+        let prevInt = 0;
+        const sDate = new Date(startDate);
+
+        if (planningMode === 'backward' && deadlineDate) {
+          const deadline = new Date(deadlineDate);
+          if (!isNaN(deadline.getTime())) {
+            const backwardMilestones = getBackwardMilestones(difficulty, deadline, sDate);
+            nextReviewDate = backwardMilestones[0].toLocaleDateString('en-CA');
+            reps = 1;
+            ef = difficulty === 'easy' ? 2.65 : difficulty === 'hard' ? 2.3 : 2.5;
+            prevInt = 1;
+          } else {
+            showToast('Invalid deadline date, falling back to forward scheduling', 'info');
+            const state = { repetitions: 0, easeFactor: 2.5, previousInterval: 0 };
+            const sched = calculateNextReview(difficulty, state);
+            reps = sched.repetitions;
+            ef = sched.easeFactor;
+            prevInt = sched.nextInterval;
+            nextReviewDate = sched.nextReviewDate.toLocaleDateString('en-CA');
+          }
+        } else {
+          // Forward SM-2 from Start Date
+          const state = { repetitions: 0, easeFactor: 2.5, previousInterval: 0 };
+          const sched = calculateNextReview(difficulty, state);
+          reps = sched.repetitions;
+          ef = sched.easeFactor;
+          prevInt = sched.nextInterval;
+
+          const targetDate = new Date(sDate);
+          targetDate.setDate(targetDate.getDate() + sched.nextInterval);
+          nextReviewDate = targetDate.toLocaleDateString('en-CA');
+        }
+
+        newNote = {
+          id: noteId,
+          title,
+          subtitle: 'Created via Create menu (Spaced Repetition)',
+          content: description ? `<p>${description.replace(/\n/g, '<br />')}</p>` : '<p></p>',
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          tags: selectedTags,
+          difficulty,
+          repetitions: reps,
+          easeFactor: ef,
+          previousInterval: prevInt,
+          next_review_date: nextReviewDate,
+          is_deleted: false,
+          deleted_at: null
+        };
+
+        const isGuestMode = localStorage.getItem('relearn_storage_mode') === 'guest';
+        if (isGuestMode) {
+          (newNote as any).planning_mode = planningMode;
+          (newNote as any).deadline_date = deadlineDate;
+        }
+
+        // Generate events for all 5 milestones
+        const milestoneDates = planningMode === 'backward' && deadlineDate
+          ? getBackwardMilestones(difficulty, new Date(deadlineDate), sDate)
+          : getPreviewMilestones(difficulty, sDate);
+
+        for (let i = 0; i < milestoneDates.length; i++) {
+          const mDateStr = milestoneDates[i].toLocaleDateString('en-CA');
+          const newEvent: CalendarEvent = {
+            id: `event-note-${noteId}-${i}`,
+            title: `${title} Review ${i + 1}`,
+            type: 'review',
+            date: mDateStr,
+            time: '09:00', // default review time
+            tags: selectedTags,
+            description: `Spaced repetition review ${i + 1} for: ${title}`,
+            note_id: noteId,
+            created_at: new Date().toISOString()
+          };
+          reviewEvents.push(newEvent);
+        }
+      }
 
       await db.notes.save(newNote);
+      for (const event of reviewEvents) {
+        await db.events.save(event);
+      }
 
-      // 2. Create and save the CalendarEvent (linked as a review event)
-      const newEvent: CalendarEvent = {
-        id: `event-note-${noteId}-0`,
-        title: `${title} Review 1`,
-        type: 'review',
-        date,
-        time,
-        tags: selectedTags,
-        description: `Spaced repetition review 1 for: ${title}`,
-        note_id: noteId,
-        created_at: new Date().toISOString()
-      };
-
-      await db.events.save(newEvent);
       showToast('Note created and review scheduled!', 'success');
       router.push('/schedule');
     } catch (e) {
@@ -81,6 +236,83 @@ export default function CreateManualEventPage() {
   const getFormattedDate = (dateStr: string) => {
     const d = new Date(dateStr);
     return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  };
+
+  const renderCalendarDays = () => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const sDate = new Date(startDate);
+    sDate.setHours(0, 0, 0, 0);
+
+    const firstDay = new Date(currentCalendarYear, currentCalendarMonth, 1);
+    const startingDay = firstDay.getDay();
+    const totalDays = new Date(currentCalendarYear, currentCalendarMonth + 1, 0).getDate();
+
+    const cells = [];
+
+    // Pad previous month
+    for (let i = 0; i < startingDay; i++) {
+      cells.push(<div key={`pad-${i}`} className="aspect-square flex items-center justify-center text-xs text-outline/25"></div>);
+    }
+
+    // Fill current month days
+    for (let day = 1; day <= totalDays; day++) {
+      const cellDate = new Date(currentCalendarYear, currentCalendarMonth, day);
+      cellDate.setHours(0, 0, 0, 0);
+
+      const isToday = cellDate.getTime() === today.getTime();
+      const isStart = cellDate.getTime() === sDate.getTime();
+
+      const isMilestone = milestones.some((m) => {
+        return m.getDate() === cellDate.getDate() &&
+               m.getMonth() === cellDate.getMonth() &&
+               m.getFullYear() === cellDate.getFullYear();
+      });
+
+      const isDeadline = planningMode === 'backward' && deadlineDate &&
+        cellDate.getDate() === new Date(deadlineDate).getDate() &&
+        cellDate.getMonth() === new Date(deadlineDate).getMonth() &&
+        cellDate.getFullYear() === new Date(deadlineDate).getFullYear();
+
+      let dayClass = "text-on-surface-variant hover:bg-slate-100 rounded-full transition-colors";
+      if (isStart) {
+        dayClass = "bg-primary text-white font-bold rounded-full shadow-sm";
+      } else if (isDeadline) {
+        dayClass = "bg-error text-white font-bold rounded-full shadow-sm";
+      } else if (isMilestone) {
+        dayClass = "border-2 border-primary text-primary font-bold rounded-full";
+      }
+
+      const isSelectable = planningMode === 'backward' && cellDate > sDate;
+      const cursorClass = isSelectable ? "cursor-pointer" : "";
+
+      const handleDayClick = () => {
+        if (isSelectable) {
+          const yearStr = cellDate.getFullYear();
+          const monthStr = String(cellDate.getMonth() + 1).padStart(2, '0');
+          const dayStr = String(cellDate.getDate()).padStart(2, '0');
+          const dateStr = `${yearStr}-${monthStr}-${dayStr}`;
+          setDeadlineDate(dateStr);
+          showToast(`Deadline set to ${cellDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`, 'success');
+        }
+      };
+
+      cells.push(
+        <div
+          key={`day-${day}`}
+          onClick={handleDayClick}
+          className={`aspect-square flex items-center justify-center relative ${cursorClass}`}
+          title={isSelectable ? "Click to set as deadline" : undefined}
+        >
+          <span className={`w-8 h-8 flex items-center justify-center text-xs ${dayClass}`}>
+            {day}
+          </span>
+        </div>
+      );
+    }
+
+    return cells;
   };
 
   return (
@@ -103,102 +335,298 @@ export default function CreateManualEventPage() {
           />
         </section>
 
-        {/* Event Type Toggle */}
+        {/* Note Scheduling Toggle Switcher */}
         <section className="flex flex-col gap-3">
           <div className="flex bg-surface-container-low p-1 rounded-xl">
             <button
-              className="flex-grow py-2 rounded-lg bg-white shadow-sm font-label-md text-xs text-primary font-bold transition-all cursor-pointer"
+              onClick={() => setCreationType('one-off')}
+              className={`flex-grow py-2 rounded-lg font-label-md text-xs transition-all cursor-pointer font-semibold ${
+                creationType === 'one-off'
+                  ? 'bg-white shadow-sm text-primary font-bold'
+                  : 'text-on-surface-variant hover:bg-surface-variant/50'
+              }`}
               type="button"
             >
-              Notes
+              One-off Review
             </button>
             <button
-              onClick={() => router.push('/create/review')}
-              className="flex-grow py-2 rounded-lg text-on-surface-variant font-label-md text-xs hover:bg-surface-variant/50 transition-all cursor-pointer font-semibold"
+              onClick={() => setCreationType('spaced')}
+              className={`flex-grow py-2 rounded-lg font-label-md text-xs transition-all cursor-pointer font-semibold ${
+                creationType === 'spaced'
+                  ? 'bg-white shadow-sm text-primary font-bold'
+                  : 'text-on-surface-variant hover:bg-surface-variant/50'
+              }`}
               type="button"
             >
-              Note Review
+              Spaced Repetition
             </button>
           </div>
         </section>
 
-        {/* Date & Time Settings Card */}
-        <section className="bg-white rounded-[24px] p-5 shadow-[0_8px_20px_rgba(137,166,251,0.06)] flex flex-col gap-4 border border-surface-container">
-          
-          {/* Date Picker */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-primary-fixed flex items-center justify-center text-on-primary-fixed">
-                <span className="material-symbols-outlined icon-fill text-xl">calendar_today</span>
+        {/* Conditional Configuration Cards */}
+        {creationType === 'one-off' ? (
+          /* Date & Time Settings Card for One-off Review */
+          <section className="bg-white rounded-[24px] p-5 shadow-[0_8px_20px_rgba(137,166,251,0.06)] flex flex-col gap-4 border border-surface-container">
+            {/* Date Picker */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-primary-fixed flex items-center justify-center text-on-primary-fixed">
+                  <span className="material-symbols-outlined icon-fill text-xl">calendar_today</span>
+                </div>
+                <div className="flex flex-col">
+                  <span className="font-label-sm text-[10px] text-on-surface-variant font-bold">Suggested Date</span>
+                  {isEditingDate ? (
+                    <input
+                      type="date"
+                      value={date}
+                      onChange={(e) => {
+                        setDate(e.target.value);
+                        setIsEditingDate(false);
+                      }}
+                      onBlur={() => setIsEditingDate(false)}
+                      className="text-xs border border-slate-200 rounded px-1.5 py-0.5 outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                      autoFocus
+                    />
+                  ) : (
+                    <span className="font-body-md text-sm text-on-surface font-semibold">{getFormattedDate(date)}</span>
+                  )}
+                </div>
               </div>
-              <div className="flex flex-col">
-                <span className="font-label-sm text-[10px] text-on-surface-variant font-bold">Suggested Date</span>
-                {isEditingDate ? (
-                  <input
-                    type="date"
-                    value={date}
-                    onChange={(e) => {
-                      setDate(e.target.value);
-                      setIsEditingDate(false);
-                    }}
-                    onBlur={() => setIsEditingDate(false)}
-                    className="text-xs border border-slate-200 rounded px-1.5 py-0.5 outline-none focus:ring-1 focus:ring-primary focus:border-primary"
-                    autoFocus
-                  />
-                ) : (
-                  <span className="font-body-md text-sm text-on-surface font-semibold">{getFormattedDate(date)}</span>
-                )}
+              {!isEditingDate && (
+                <button 
+                  onClick={() => setIsEditingDate(true)}
+                  className="text-primary font-label-md text-xs font-semibold hover:opacity-80"
+                >
+                  Edit
+                </button>
+              )}
+            </div>
+
+            <div className="h-[1px] w-full bg-slate-100"></div>
+
+            {/* Time Picker */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-tertiary-fixed flex items-center justify-center text-on-tertiary-fixed">
+                  <span className="material-symbols-outlined icon-fill text-xl">schedule</span>
+                </div>
+                <div className="flex flex-col">
+                  <span className="font-label-sm text-[10px] text-on-surface-variant font-bold">Time</span>
+                  {isEditingTime ? (
+                    <input
+                      type="time"
+                      value={time}
+                      onChange={(e) => {
+                        setTime(e.target.value);
+                        setIsEditingTime(false);
+                      }}
+                      onBlur={() => setIsEditingTime(false)}
+                      className="text-xs border border-slate-200 rounded px-1.5 py-0.5 outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                      autoFocus
+                    />
+                  ) : (
+                    <span className="font-body-md text-sm text-on-surface font-semibold">
+                      {time} {parseInt(time.split(':')[0]) >= 12 ? 'PM' : 'AM'}
+                    </span>
+                  )}
+                </div>
+              </div>
+              {!isEditingTime && (
+                <button 
+                  onClick={() => setIsEditingTime(true)}
+                  className="text-primary font-label-md text-xs font-semibold hover:opacity-80"
+                >
+                  Edit
+                </button>
+              )}
+            </div>
+          </section>
+        ) : (
+          /* Spaced Repetition Settings Card */
+          <section className="bg-white rounded-[24px] p-5 shadow-[0_8px_20px_rgba(137,166,251,0.06)] flex flex-col gap-4 border border-surface-container">
+            {/* Start Date Picker */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-primary-fixed flex items-center justify-center text-on-primary-fixed">
+                  <span className="material-symbols-outlined icon-fill text-xl">play_arrow</span>
+                </div>
+                <div className="flex flex-col">
+                  <span className="font-label-sm text-[10px] text-on-surface-variant font-bold">Start Date</span>
+                  {isEditingStartDate ? (
+                    <input
+                      type="date"
+                      value={startDate}
+                      onChange={(e) => {
+                        setStartDate(e.target.value);
+                        setIsEditingStartDate(false);
+                      }}
+                      onBlur={() => setIsEditingStartDate(false)}
+                      className="text-xs border border-slate-200 rounded px-1.5 py-0.5 outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                      autoFocus
+                    />
+                  ) : (
+                    <span className="font-body-md text-sm text-on-surface font-semibold">{getFormattedDate(startDate)}</span>
+                  )}
+                </div>
+              </div>
+              {!isEditingStartDate && (
+                <button 
+                  onClick={() => setIsEditingStartDate(true)}
+                  className="text-primary font-label-md text-xs font-semibold hover:opacity-80"
+                >
+                  Edit
+                </button>
+              )}
+            </div>
+
+            <div className="h-[1px] w-full bg-slate-100"></div>
+
+            {/* Planning Mode Selector */}
+            <div className="flex flex-col gap-2">
+              <span className="font-label-sm text-[10px] text-on-surface-variant font-bold">Planning Direction</span>
+              <div className="flex bg-surface-container-low rounded-lg p-1">
+                <button
+                  type="button"
+                  onClick={() => setPlanningMode('forward')}
+                  className={`flex-grow py-1.5 rounded-md text-xs font-semibold text-center transition-all cursor-pointer ${
+                    planningMode === 'forward'
+                      ? 'bg-white text-on-surface shadow-sm font-bold'
+                      : 'text-on-surface-variant hover:bg-surface-variant/30'
+                  }`}
+                >
+                  Forward
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPlanningMode('backward');
+                    showToast('Backward planning uses final deadline to backtrack review milestones', 'info');
+                  }}
+                  className={`flex-grow py-1.5 rounded-md text-xs font-semibold text-center transition-all cursor-pointer ${
+                    planningMode === 'backward'
+                      ? 'bg-white text-on-surface shadow-sm font-bold'
+                      : 'text-on-surface-variant hover:bg-surface-variant/30'
+                  }`}
+                >
+                  Backward
+                </button>
               </div>
             </div>
-            {!isEditingDate && (
-              <button 
-                onClick={() => setIsEditingDate(true)}
-                className="text-primary font-label-md text-xs font-semibold hover:opacity-80"
-              >
-                Edit
-              </button>
-            )}
-          </div>
 
-          <div className="h-[1px] w-full bg-slate-100"></div>
-
-          {/* Time Picker */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-tertiary-fixed flex items-center justify-center text-on-tertiary-fixed">
-                <span className="material-symbols-outlined icon-fill text-xl">schedule</span>
+            {/* Final Deadline Date Picker (Backward mode only) */}
+            {planningMode === 'backward' && (
+              <div className="flex flex-col gap-1.5 mt-1 animate-fade-in">
+                <label className="text-[10px] text-on-surface-variant font-bold flex items-center gap-1">
+                  <span className="material-symbols-outlined text-xs text-error">flag</span>
+                  Final Deadline Date
+                </label>
+                <input
+                  type="date"
+                  min={new Date(new Date(startDate).getTime() + 86400000).toLocaleDateString('en-CA')}
+                  value={deadlineDate}
+                  onChange={(e) => setDeadlineDate(e.target.value)}
+                  className="w-full px-3 py-2 bg-surface-container-low text-on-surface text-xs rounded-lg border border-slate-200 outline-none focus:border-primary cursor-pointer font-semibold"
+                />
               </div>
-              <div className="flex flex-col">
-                <span className="font-label-sm text-[10px] text-on-surface-variant font-bold">Time</span>
-                {isEditingTime ? (
-                  <input
-                    type="time"
-                    value={time}
-                    onChange={(e) => {
-                      setTime(e.target.value);
-                      setIsEditingTime(false);
-                    }}
-                    onBlur={() => setIsEditingTime(false)}
-                    className="text-xs border border-slate-200 rounded px-1.5 py-0.5 outline-none focus:ring-1 focus:ring-primary focus:border-primary"
-                    autoFocus
-                  />
-                ) : (
-                  <span className="font-body-md text-sm text-on-surface font-semibold">
-                    {time} {parseInt(time.split(':')[0]) >= 12 ? 'PM' : 'AM'}
+            )}
+
+            <div className="h-[1px] w-full bg-slate-100"></div>
+
+            {/* Initial Difficulty chips */}
+            <div className="flex flex-col gap-2">
+              <span className="font-label-sm text-[10px] text-on-surface-variant font-bold">Initial Difficulty</span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDifficulty('easy')}
+                  className={`flex-1 py-2 px-1 rounded-lg border text-xs font-semibold flex flex-col items-center gap-1 transition-colors cursor-pointer ${
+                    difficulty === 'easy'
+                      ? 'border-2 border-secondary bg-secondary-container/20 text-on-secondary-container'
+                      : 'border-slate-200 text-on-surface-variant hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-lg icon-fill text-secondary">sentiment_very_satisfied</span>
+                  Easy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDifficulty('medium')}
+                  className={`flex-1 py-2 px-1 rounded-lg border text-xs font-semibold flex flex-col items-center gap-1 transition-colors cursor-pointer ${
+                    difficulty === 'medium'
+                      ? 'border-2 border-primary bg-primary-container/20 text-[#3c5aaa]'
+                      : 'border-slate-200 text-on-surface-variant hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-lg icon-fill text-primary">sentiment_satisfied</span>
+                  Medium
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDifficulty('hard')}
+                  className={`flex-1 py-2 px-1 rounded-lg border text-xs font-semibold flex flex-col items-center gap-1 transition-colors cursor-pointer ${
+                    difficulty === 'hard'
+                      ? 'border-2 border-error bg-error-container/20 text-error'
+                      : 'border-slate-200 text-on-surface-variant hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-lg icon-fill text-error">sentiment_dissatisfied</span>
+                  Hard
+                </button>
+              </div>
+            </div>
+
+            {/* Preview Calendar */}
+            <div className="mt-1 p-4 bg-primary-container/10 rounded-xl border border-primary-container/20">
+              <div className="flex items-center justify-between mb-3">
+                <h4 className="font-label-md text-xs font-bold text-on-primary-container flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-sm">calendar_today</span>
+                  Preview Calendar
+                </h4>
+                <span className="text-[9px] font-bold uppercase tracking-wider text-primary">
+                  {difficulty === 'easy' ? 'Low Intensity' : difficulty === 'hard' ? 'High Intensity' : 'Medium Intensity'}
+                </span>
+              </div>
+              <div className="bg-white/60 rounded-lg p-2.5">
+                <div className="flex items-center justify-between mb-2 px-1">
+                  <button
+                    type="button"
+                    onClick={handlePrevMonth}
+                    className="p-0.5 rounded-full hover:bg-slate-200 text-slate-600 transition-colors flex items-center justify-center cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[14px]">chevron_left</span>
+                  </button>
+                  <span className="text-[11px] font-bold text-on-surface font-epilogue">
+                    {new Date(currentCalendarYear, currentCalendarMonth).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
                   </span>
-                )}
+                  <button
+                    type="button"
+                    onClick={handleNextMonth}
+                    className="p-0.5 rounded-full hover:bg-slate-200 text-slate-600 transition-colors flex items-center justify-center cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[14px]">chevron_right</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-7 gap-1 text-center mb-1 font-semibold text-[9px] text-outline uppercase">
+                  <span>S</span>
+                  <span>M</span>
+                  <span>T</span>
+                  <span>W</span>
+                  <span>T</span>
+                  <span>F</span>
+                  <span>S</span>
+                </div>
+                
+                <div className="grid grid-cols-7 gap-1">
+                  {renderCalendarDays()}
+                </div>
               </div>
+              <p className="mt-2 text-[9px] text-center text-on-primary-container/60 font-semibold italic">
+                Highlighted circles indicate your scheduled review milestones.
+              </p>
             </div>
-            {!isEditingTime && (
-              <button 
-                onClick={() => setIsEditingTime(true)}
-                className="text-primary font-label-md text-xs font-semibold hover:opacity-80"
-              >
-                Edit
-              </button>
-            )}
-          </div>
-        </section>
+          </section>
+        )}
 
         {/* Study Tags scroll bar */}
         <section className="flex flex-col gap-3 -mx-6 px-6">
