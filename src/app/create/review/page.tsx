@@ -81,7 +81,7 @@ export default function CreateNoteReviewPage() {
 
     try {
       const newEvent: CalendarEvent = {
-        id: `event-review-${Date.now()}`,
+        id: crypto.randomUUID(),
         title,
         type: 'review',
         date,

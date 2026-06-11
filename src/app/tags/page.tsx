@@ -39,7 +39,7 @@ export default function TagManagerPage() {
 
     try {
       const tagToSave: Tag = {
-        id: editingTag?.id || `tag-${Date.now()}`,
+        id: editingTag?.id || crypto.randomUUID(),
         name: tagName.trim(),
         icon: selectedIcon,
         color: selectedColor,

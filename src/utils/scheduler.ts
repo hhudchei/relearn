@@ -408,7 +408,7 @@ export async function recalculateAllFutureEvents(): Promise<void> {
       mDate = best.date;
       
       const newEvent: CalendarEvent = {
-        id: `event-note-${note.id}-recalc-${i}-${Date.now()}`,
+        id: crypto.randomUUID(),
         title: `${note.title} Review ${i + 1}`,
         type: 'review',
         date: mDate.toLocaleDateString('en-CA'),

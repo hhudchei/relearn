@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAppShell } from '@/components/AppShell';
-import { db, SchedulerSettings } from '@/utils/db';
+import { db, SchedulerSettings, supabase, getStorageMode } from '@/utils/db';
 import { recalculateAllFutureEvents } from '@/utils/scheduler';
 
 export default function SettingsPage() {
@@ -14,6 +14,7 @@ export default function SettingsPage() {
   const [themeMode, setThemeMode] = useState<'light' | 'dark'>('light');
   const [highContrast, setHighContrast] = useState(false);
   const [notifications, setNotifications] = useState(true);
+  const [level, setLevel] = useState(1);
 
   // Scheduler settings
   const [schedulerSettings, setSchedulerSettings] = useState<SchedulerSettings>({
@@ -24,19 +25,49 @@ export default function SettingsPage() {
   const [savingScheduler, setSavingScheduler] = useState(false);
 
   useEffect(() => {
-    setName(userMode === 'guest' ? 'Guest Scholar' : 'Alex Johnson');
-    if (typeof window !== 'undefined') {
-      const savedTheme = localStorage.getItem('relearn_theme');
-      const isDark = savedTheme ? savedTheme === 'dark' : document.documentElement.classList.contains('dark');
-      setThemeMode(isDark ? 'dark' : 'light');
-    }
-    db.schedulerSettings.get().then(s => setSchedulerSettings(s));
+    const fetchUserData = async () => {
+      if (getStorageMode() === 'supabase' && supabase) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          setName(user.user_metadata?.name || user.email?.split('@')[0] || 'Scholar');
+        }
+      } else {
+        setName(typeof window !== 'undefined' ? localStorage.getItem('relearn_guest_name') || 'Guest Scholar' : 'Guest Scholar');
+      }
+      
+      const s = await db.schedulerSettings.get();
+      setSchedulerSettings(s);
+      
+      const stats = await db.stats.get();
+      const totalMinutes = stats.sessions.reduce((acc, sess) => acc + sess.durationMinutes, 0);
+      setLevel(Math.floor(totalMinutes / 60) + 1);
+      
+      if (typeof window !== 'undefined') {
+        const savedTheme = localStorage.getItem('relearn_theme');
+        const isDark = savedTheme ? savedTheme === 'dark' : document.documentElement.classList.contains('dark');
+        setThemeMode(isDark ? 'dark' : 'light');
+      }
+    };
+    
+    fetchUserData();
   }, [userMode]);
 
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setName(e.target.value);
-    if (userMode === 'guest' && typeof window !== 'undefined') {
-      localStorage.setItem('relearn_guest_name', e.target.value);
+  };
+  
+  const handleNameBlur = async () => {
+    if (getStorageMode() === 'guest') {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('relearn_guest_name', name);
+      }
+    } else if (supabase) {
+      const { error } = await supabase.auth.updateUser({
+        data: { name: name }
+      });
+      if (!error) {
+        showToast('Name updated successfully', 'success');
+      }
     }
   };
 
@@ -114,11 +145,12 @@ export default function SettingsPage() {
                 type="text"
                 value={name}
                 onChange={handleNameChange}
+                onBlur={handleNameBlur}
                 placeholder="Enter your name"
               />
             </div>
             <p className="font-label-md text-xs text-on-surface-variant flex items-center gap-1.5 font-semibold">
-              Level 12 Learner <span className="w-1.5 h-1.5 bg-outline-variant rounded-full" /> {userMode === 'guest' ? 'Guest Member' : 'Premium Member'}
+              Level {level} Learner <span className="w-1.5 h-1.5 bg-outline-variant rounded-full" /> {userMode === 'guest' ? 'Guest Member' : 'Premium Member'}
             </p>
           </div>
         </div>

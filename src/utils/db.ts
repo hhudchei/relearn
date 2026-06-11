@@ -92,127 +92,14 @@ const DEFAULT_TAGS: Tag[] = [
   { id: 'tag-languages', name: 'Languages', icon: 'language', color: 'outline', created_at: new Date().toISOString() }
 ];
 
-const DEFAULT_NOTES: Note[] = [
-  {
-    id: 'note-1',
-    title: 'Photosynthesis Cycle',
-    subtitle: 'Chapter 2: Light Reactions and Calvin Cycle',
-    content: `<h2>1. Light-Dependent Reactions</h2><p>Occur in the thylakoid membranes. Solar energy is absorbed by chlorophyll and converted into chemical energy (ATP and NADPH), releasing oxygen as a byproduct.</p><h2>2. Calvin Cycle (Light-Independent)</h2><p>Occurs in the stroma. Carbon dioxide is fixed using ATP and NADPH to synthesize glyceraldehyde-3-phosphate (G3P), which forms glucose. Key enzyme involved is <strong>RuBisCO</strong>.</p>`,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    tags: ['Science'],
-    difficulty: 'medium',
-    repetitions: 1,
-    easeFactor: 2.5,
-    previousInterval: 1,
-    next_review_date: new Date().toLocaleDateString('en-CA'), // Due today
-    is_deleted: false,
-    deleted_at: null,
-    scheduling_type: 'spaced'
-  },
-  {
-    id: 'note-2',
-    title: 'Character Motifs in Gatsby',
-    subtitle: 'F. Scott Fitzgerald - The Great Gatsby Analysis',
-    content: `<h2>1. The Green Light</h2><p>Situated at the end of Daisy's dock. Represents Gatsby's hopes and dreams for the future, and more broadly, the elusive nature of the American Dream.</p><h2>2. The Eyes of Doctor T.J. Eckleburg</h2><p>A fading billboard in the Valley of Ashes. Interpreted by George Wilson as the eyes of God watching over the moral decay of society.</p>`,
-    created_at: new Date(Date.now() - 86400000 * 2).toISOString(), // 2 days ago
-    updated_at: new Date(Date.now() - 86400000 * 2).toISOString(),
-    tags: ['Literature'],
-    difficulty: 'easy',
-    repetitions: 2,
-    easeFactor: 2.65,
-    previousInterval: 3,
-    next_review_date: new Date(Date.now() + 86400000).toLocaleDateString('en-CA'), // Due tomorrow
-    is_deleted: false,
-    deleted_at: null,
-    scheduling_type: 'spaced'
-  },
-  {
-    id: 'note-3',
-    title: 'Cellular Biology Overview',
-    subtitle: 'Chapter 3: Structure and Function of Eukaryotic Cells',
-    content: `<h2>1. The Nucleus</h2><p>The control center of the cell. Contains the cell's genetic material (DNA), which holds instructions for protein synthesis.</p><ul><li><strong>Nuclear Envelope:</strong> A double membrane surrounding the nucleus.</li><li><strong>Nucleolus:</strong> Dense region where ribosomes are synthesized.</li></ul><h2>2. Mitochondria</h2><p>Powerhouse of the cell. Generates ATP through cellular respiration.</p>`,
-    created_at: new Date(Date.now() - 86400000 * 4).toISOString(), // 4 days ago
-    updated_at: new Date(Date.now() - 86400000 * 4).toISOString(),
-    tags: ['Science'],
-    difficulty: 'medium',
-    repetitions: 0,
-    easeFactor: 2.5,
-    previousInterval: 0,
-    next_review_date: new Date(Date.now() - 86400000).toLocaleDateString('en-CA'), // Overdue (1 day ago)
-    is_deleted: false,
-    deleted_at: null,
-    scheduling_type: 'spaced'
-  },
-  {
-    id: 'note-4',
-    title: 'Chemistry Lab Homework',
-    subtitle: 'Acid-Base Titration Analysis',
-    content: `<h2>1. Objective</h2><p>To determine the concentration of an unknown hydrochloric acid solution by titrating it with a standardized sodium hydroxide solution using phenolphthalein as an indicator.</p><h2>2. Key Reactions</h2><p>HCl + NaOH &rarr; NaCl + H2O</p><h2>3. Observations</h2><p>The endpoint is reached when the solution turns a persistent light pink color.</p>`,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    tags: ['Science'],
-    difficulty: 'medium',
-    repetitions: 1,
-    easeFactor: 2.5,
-    previousInterval: 1,
-    next_review_date: new Date().toLocaleDateString('en-CA'), // Due today
-    is_deleted: false,
-    deleted_at: null,
-    scheduling_type: 'one-off'
-  }
-];
-
-const DEFAULT_EVENTS: CalendarEvent[] = [
-  {
-    id: 'event-1',
-    title: 'Photosynthesis Cycle Review 1',
-    type: 'review',
-    date: new Date().toLocaleDateString('en-CA'), // Today
-    time: '10:00',
-    tags: ['Science'],
-    description: 'Spaced repetition review 1 for: Photosynthesis Cycle',
-    note_id: 'note-1',
-    created_at: new Date().toISOString(),
-    completed: false
-  },
-  {
-    id: 'event-2',
-    title: 'Chemistry Lab Homework Review 1',
-    type: 'review',
-    date: new Date().toLocaleDateString('en-CA'), // Today
-    time: '14:30',
-    tags: ['Science'],
-    description: 'Spaced repetition review 1 for: Chemistry Lab Homework',
-    note_id: 'note-4',
-    created_at: new Date().toISOString(),
-    completed: false
-  },
-  {
-    id: 'event-3',
-    title: 'Cellular Biology Overview Review 1',
-    type: 'review',
-    date: new Date(Date.now() - 86400000).toLocaleDateString('en-CA'), // Yesterday
-    time: '09:00',
-    tags: ['Science'],
-    description: 'Spaced repetition review 1 for: Cellular Biology Overview',
-    note_id: 'note-3',
-    created_at: new Date().toISOString(),
-    completed: false
-  }
-];
+const DEFAULT_NOTES: Note[] = [];
+const DEFAULT_EVENTS: CalendarEvent[] = [];
 
 const DEFAULT_STATS: StudyStats = {
-  streak: 5,
-  longestStreak: 12,
+  streak: 0,
+  longestStreak: 0,
   weeklyGoalHours: 20,
-  sessions: [
-    { date: new Date(Date.now() - 86400000 * 4).toISOString().split('T')[0], durationMinutes: 45 },
-    { date: new Date(Date.now() - 86400000 * 3).toISOString().split('T')[0], durationMinutes: 60 },
-    { date: new Date(Date.now() - 86400000 * 2).toISOString().split('T')[0], durationMinutes: 30 },
-    { date: new Date(Date.now() - 86400000).toISOString().split('T')[0], durationMinutes: 90 },
-    { date: new Date().toISOString().split('T')[0], durationMinutes: 40 }
-  ]
+  sessions: []
 };
 
 const DEFAULT_SCHEDULER_SETTINGS: SchedulerSettings = {

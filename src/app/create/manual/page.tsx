@@ -196,7 +196,7 @@ export default function CreateManualEventPage() {
     }
 
     try {
-      const noteId = `note-${Date.now()}`;
+      const noteId = crypto.randomUUID();
       let newNote: Note;
       let reviewEvents: CalendarEvent[] = [];
 
@@ -221,7 +221,7 @@ export default function CreateManualEventPage() {
         };
 
         const newEvent: CalendarEvent = {
-          id: `event-note-${noteId}-0`,
+          id: crypto.randomUUID(),
           title: `${title} Review 1`,
           type: 'review',
           date,
@@ -322,7 +322,7 @@ export default function CreateManualEventPage() {
 
           const mDateStr = mDate.toLocaleDateString('en-CA');
           const newEvent: CalendarEvent = {
-            id: `event-note-${noteId}-${i}`,
+            id: crypto.randomUUID(),
             title: `${title} Review ${i + 1}`,
             type: 'review',
             date: mDateStr,

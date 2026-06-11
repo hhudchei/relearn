@@ -145,7 +145,7 @@ export default function TimeManagerPage() {
     }
 
     const newRoutine: UserRoutine = {
-      id: editingRoutine?.id || `routine-${Date.now()}`,
+      id: editingRoutine?.id || crypto.randomUUID(),
       label: routineLabel.trim(),
       dayOfWeek: routineDay,
       startTime: routineStart,
@@ -229,7 +229,7 @@ export default function TimeManagerPage() {
     }
 
     const newSpecial: SpecialFreeTime = {
-      id: editingSpecial?.id || `special-${Date.now()}`,
+      id: editingSpecial?.id || crypto.randomUUID(),
       label: specialLabel.trim(),
       date: specialDate,
       startTime: specialStart,
