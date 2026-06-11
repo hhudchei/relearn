@@ -642,14 +642,14 @@ export const db = {
         }
       }
       const specials = getLocalData<SpecialFreeTime[]>(LOCAL_KEYS.SPECIAL_SLOTS, DEFAULT_SPECIAL_SLOTS);
-      const idx = specials.findIndex(s => s.id === special.id);
+      const idx = specials.findIndex(s => s.id === slot.id);
       if (idx > -1) {
-        specials[idx] = special;
+        specials[idx] = slot;
       } else {
-        specials.push(special);
+        specials.push(slot);
       }
       setLocalData(LOCAL_KEYS.SPECIAL_SLOTS, specials);
-      return special;
+      return slot;
     },
 
     async delete(id: string): Promise<boolean> {
