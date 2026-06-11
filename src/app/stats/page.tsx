@@ -248,40 +248,8 @@ export default function StatsPage() {
             </p>
           </div>
         </div>
-
-        {/* Weekly Focus Ring */}
-        <div className="md:col-span-3 bg-white rounded-[2rem] p-6 shadow-soft border border-slate-100 flex flex-col items-center justify-between min-h-[220px]">
-          <div className="w-full">
-            <div className="flex items-center gap-2 mb-1">
-              <span className="material-symbols-outlined text-primary text-xl">target</span>
-              <h3 className="font-bold text-sm text-on-surface-variant uppercase tracking-wider">Weekly Goal</h3>
-            </div>
-          </div>
-          <div className="relative w-32 h-32 flex items-center justify-center">
-            <svg className="w-full h-full -rotate-90" viewBox="0 0 120 120">
-              <circle cx="60" cy="60" r="50" fill="transparent" stroke="#f1f5f9" strokeWidth="12" />
-              <circle
-                cx="60" cy="60" r="50" fill="transparent"
-                stroke="#3c5aaa" strokeWidth="12"
-                strokeDasharray={strokeDash}
-                strokeDashoffset={weeklyOffset}
-                strokeLinecap="round"
-                className="transition-all duration-1000 ease-out drop-shadow-sm"
-              />
-            </svg>
-            <div className="absolute flex flex-col items-center">
-              <span className="text-2xl font-black text-primary font-epilogue">{weeklyPercent}%</span>
-              <span className="text-[9px] text-on-surface-variant uppercase tracking-wider font-bold">Weekly</span>
-            </div>
-          </div>
-          <p className="text-[10px] text-on-surface-variant text-center leading-relaxed mt-2">
-            <strong>{getTotalStudyHours()}h</strong> total logged. Goal: <strong>{derived.weeklyGoalHours}h/week</strong>.<br/>
-            <span className="text-on-surface-variant/70 mt-1 block">Progress toward your self-set weekly study hour target.</span>
-          </p>
-        </div>
-
         {/* Completion Rate Ring */}
-        <div className="md:col-span-4 bg-white rounded-[2rem] p-6 shadow-soft border border-slate-100 flex flex-col justify-between min-h-[220px]">
+        <div className="md:col-span-7 bg-white rounded-[2rem] p-6 shadow-soft border border-slate-100 flex flex-col justify-between min-h-[220px]">
           <div className="flex items-center gap-2 mb-1">
             <span className="material-symbols-outlined text-secondary text-xl">task_alt</span>
             <h3 className="font-bold text-sm text-on-surface-variant uppercase tracking-wider">Review Completion</h3>

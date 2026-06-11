@@ -41,6 +41,10 @@ export interface CalendarEvent {
   note_id: string | null;
   created_at: string;
   completed?: boolean;
+  /** True when scheduler could not find a free time slot near this date */
+  time_warning?: boolean;
+  /** True when scheduler shifted this review to a nearby day with free time */
+  time_shifted?: boolean;
 }
 
 export interface StudyStats {
@@ -66,6 +70,15 @@ export interface SpecialFreeTime {
   startTime: string; // HH:MM
   endTime: string; // HH:MM
   created_at: string;
+}
+
+export interface SchedulerSettings {
+  /** Forgetting curve target retention 0.0–1.0, default 0.80 */
+  targetRetention: number;
+  /** How many days ± to shift a review when the ideal day is busy, default 1 */
+  shiftWindowDays: number;
+  /** Minutes budgeted per review session, default 20 */
+  reviewDurationMinutes: number;
 }
 
 // ==========================================
@@ -202,6 +215,12 @@ const DEFAULT_STATS: StudyStats = {
   ]
 };
 
+const DEFAULT_SCHEDULER_SETTINGS: SchedulerSettings = {
+  targetRetention: 0.80,
+  shiftWindowDays: 1,
+  reviewDurationMinutes: 20,
+};
+
 const DEFAULT_ROUTINES: UserRoutine[] = [
   {
     id: 'routine-1',
@@ -267,7 +286,8 @@ const LOCAL_KEYS = {
   EVENTS: 'relearn_local_events',
   STATS: 'relearn_local_stats',
   ROUTINES: 'relearn_local_routines',
-  SPECIAL_SLOTS: 'relearn_local_special_slots'
+  SPECIAL_SLOTS: 'relearn_local_special_slots',
+  SCHEDULER_SETTINGS: 'relearn_local_scheduler_settings',
 };
 
 function getLocalData<T>(key: string, defaultValue: T): T {
@@ -619,6 +639,16 @@ export const db = {
       setLocalData(LOCAL_KEYS.SPECIAL_SLOTS, filtered);
       return true;
     }
+  },
+
+  schedulerSettings: {
+    async get(): Promise<SchedulerSettings> {
+      return getLocalData<SchedulerSettings>(LOCAL_KEYS.SCHEDULER_SETTINGS, DEFAULT_SCHEDULER_SETTINGS);
+    },
+    async save(settings: SchedulerSettings): Promise<SchedulerSettings> {
+      setLocalData(LOCAL_KEYS.SCHEDULER_SETTINGS, settings);
+      return settings;
+    },
   }
 };
 

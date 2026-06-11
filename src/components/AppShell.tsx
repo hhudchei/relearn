@@ -196,33 +196,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                     </p>
                   </div>
                 </div>
-
-                {/* Progress Mini-Card */}
-                <div className="bg-primary-container/10 rounded-2xl p-4 flex items-center justify-between">
-                  <div className="flex flex-col">
-                    <span className="font-label-sm text-primary uppercase tracking-wider text-xs font-semibold">Weekly Goal</span>
-                    <span className="font-body-md font-bold text-on-primary-container text-sm">
-                      {stats.currentHours} / {stats.weeklyGoalHours} hours
-                    </span>
-                  </div>
-                  {/* Circular Progress Ring */}
-                  <div className="relative w-10 h-10">
-                    <svg className="w-full h-full -rotate-90">
-                      <circle className="text-slate-100 dark:text-slate-800" cx="20" cy="20" fill="transparent" r="16" stroke="currentColor" strokeWidth="4"></circle>
-                      <circle
-                        className="text-primary"
-                        cx="20"
-                        cy="20"
-                        fill="transparent"
-                        r="16"
-                        stroke="currentColor"
-                        strokeDasharray="100"
-                        strokeDashoffset={Math.max(0, 100 - Math.min(100, Math.round((stats.currentHours / (stats.weeklyGoalHours || 1)) * 100)))}
-                        strokeWidth="4"
-                      ></circle>
-                    </svg>
-                  </div>
-                </div>
               </div>
 
               {/* Menu Items */}
@@ -258,6 +231,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 >
                   <span className="material-symbols-outlined text-[#89A6FB] group-hover:scale-110 transition-transform">settings</span>
                   <span className="font-label-md font-semibold">Settings</span>
+                </Link>
+
+                <div className="mx-4 my-2 h-[1px] bg-slate-100"></div>
+
+                <Link
+                  href="/info"
+                  onClick={closeDrawer}
+                  className={`flex items-center gap-4 px-4 py-4 rounded-2xl text-on-surface-variant hover:bg-surface-container-high transition-all group active:scale-95 ${
+                    pathname === '/info' ? 'bg-primary-container/10 text-primary' : ''
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[#89A6FB] group-hover:scale-110 transition-transform">info</span>
+                  <span className="font-label-md font-semibold">Information Center</span>
                 </Link>
 
                 <div className="mx-4 my-2 h-[1px] bg-slate-100"></div>

@@ -2,9 +2,9 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
-import { db, Note, Tag, CalendarEvent, getStorageMode } from '@/utils/db';
+import { db, Note, Tag, CalendarEvent, getStorageMode, UserRoutine, SpecialFreeTime, SchedulerSettings } from '@/utils/db';
 import { useAppShell } from '@/components/AppShell';
-import { calculateNextReview, getPreviewMilestones, getBackwardMilestones } from '@/utils/scheduler';
+import { calculateNextReview, getPreviewMilestones, getBackwardMilestones, findBestReviewDate } from '@/utils/scheduler';
 
 export default function NoteEditorPage() {
   const router = useRouter();
@@ -38,6 +38,12 @@ export default function NoteEditorPage() {
   const [currentCalendarYear, setCurrentCalendarYear] = useState(new Date().getFullYear());
   const editorRef = useRef<HTMLDivElement>(null);
 
+  // Time Manager states
+  const [routines, setRoutines] = useState<UserRoutine[]>([]);
+  const [specials, setSpecials] = useState<SpecialFreeTime[]>([]);
+  const [bookedEvents, setBookedEvents] = useState<CalendarEvent[]>([]);
+  const [schedulerSettings, setSchedulerSettings] = useState<SchedulerSettings | null>(null);
+
   // Load note data on mount
   useEffect(() => {
     const loadNote = async () => {
@@ -68,8 +74,18 @@ export default function NoteEditorPage() {
             if (note.planning_mode) setPlanningMode(note.planning_mode);
             if (note.deadline_date) setDeadlineDate(note.deadline_date);
 
-            // Fetch events to get date and time if one-off
-            const allEvents = await db.events.getAll();
+            // Fetch configuration and events
+            const [allEvents, r, s, settings] = await Promise.all([
+              db.events.getAll(),
+              db.routines.getAll(),
+              db.specialFreeTimes.getAll(),
+              db.schedulerSettings.get()
+            ]);
+            setBookedEvents(allEvents);
+            setRoutines(r);
+            setSpecials(s);
+            setSchedulerSettings(settings);
+
             const noteEvents = allEvents.filter(e => e.note_id === note.id);
             if (noteEvents.length > 0) {
               setOneOffDate(noteEvents[0].date);
@@ -93,34 +109,44 @@ export default function NoteEditorPage() {
   }, [id, isNew, router]);
 
   // Compute preview review milestone dates based on current parameters
-  const [milestones, setMilestones] = useState<Date[]>([]);
+  const [milestones, setMilestones] = useState<{ date: Date, shifted: boolean, hasWarning: boolean }[]>([]);
   useEffect(() => {
     if (schedulingEnabled) {
       if (schedulingType === 'one-off') {
         if (oneOffDate) {
           const singleDate = new Date(oneOffDate);
           if (!isNaN(singleDate.getTime())) {
-            setMilestones([singleDate]);
+            setMilestones([{ date: singleDate, shifted: false, hasWarning: false }]);
             return;
           }
         }
         setMilestones([]);
       } else {
+        let previewDates: Date[] = [];
         if (planningMode === 'backward' && deadlineDate) {
           const deadline = new Date(deadlineDate);
           if (!isNaN(deadline.getTime())) {
-            const previewDates = getBackwardMilestones(difficulty, deadline);
-            setMilestones(previewDates);
-            return;
+            previewDates = getBackwardMilestones(difficulty, deadline, new Date(), schedulerSettings?.targetRetention);
           }
+        } else {
+          previewDates = getPreviewMilestones(difficulty, new Date(), schedulerSettings?.targetRetention);
         }
-        const previewDates = getPreviewMilestones(difficulty);
-        setMilestones(previewDates);
+
+        if (schedulerSettings && routines.length >= 0) {
+          const adjusted = previewDates.map(d => findBestReviewDate(
+            d, routines, specials, bookedEvents, 
+            schedulerSettings.shiftWindowDays, 
+            schedulerSettings.reviewDurationMinutes
+          ));
+          setMilestones(adjusted);
+        } else {
+          setMilestones(previewDates.map(d => ({ date: d, shifted: false, hasWarning: false })));
+        }
       }
     } else {
       setMilestones([]);
     }
-  }, [difficulty, planningMode, deadlineDate, schedulingType, oneOffDate, schedulingEnabled]);
+  }, [difficulty, planningMode, deadlineDate, schedulingType, oneOffDate, schedulingEnabled, schedulerSettings, routines, specials, bookedEvents]);
 
   // Sync content state to editor HTML exactly once when load completes
   useEffect(() => {
@@ -302,8 +328,7 @@ export default function NoteEditorPage() {
               }
             } else {
               // Forward SM-2
-              const state = { repetitions: 0, easeFactor: 2.5, previousInterval: 0 };
-              const sched = calculateNextReview(difficulty, state);
+              const sched = calculateNextReview(difficulty, { repetitions: 0, easeFactor: 2.5, previousInterval: 0 }, schedulerSettings?.targetRetention);
               reps = sched.repetitions;
               ef = sched.easeFactor;
               prevInt = sched.nextInterval;
@@ -405,24 +430,48 @@ export default function NoteEditorPage() {
             await db.events.deleteByNoteId(noteToSave.id);
 
             const milestoneDates = planningMode === 'backward' && deadlineDate
-              ? getBackwardMilestones(difficulty, new Date(deadlineDate))
-              : getPreviewMilestones(difficulty);
+              ? getBackwardMilestones(difficulty, new Date(deadlineDate), new Date(), schedulerSettings?.targetRetention)
+              : getPreviewMilestones(difficulty, new Date(), schedulerSettings?.targetRetention);
 
             for (let i = 0; i < milestoneDates.length; i++) {
-              const mDateStr = milestoneDates[i].toLocaleDateString('en-CA');
+              let mDate = milestoneDates[i];
+              let timeWarning = false;
+              let timeShifted = false;
+              let eventTime = '09:00';
+
+              if (schedulerSettings) {
+                const best = findBestReviewDate(
+                  mDate,
+                  routines,
+                  specials,
+                  bookedEvents,
+                  schedulerSettings.shiftWindowDays,
+                  schedulerSettings.reviewDurationMinutes,
+                  noteToSave.id
+                );
+                mDate = best.date;
+                timeWarning = best.hasWarning;
+                timeShifted = best.shifted;
+                eventTime = best.time;
+              }
+
+              const mDateStr = mDate.toLocaleDateString('en-CA');
               const newEvent: CalendarEvent = {
                 id: `event-note-${noteToSave.id}-${i}`,
                 title: `${noteToSave.title} Review ${i + 1}`,
                 type: 'review',
                 date: mDateStr,
-                time: '09:00', // default time
+                time: eventTime,
                 tags: noteTags,
                 description: `Spaced repetition review ${i + 1} for: ${noteToSave.title}`,
                 note_id: noteToSave.id,
                 created_at: new Date().toISOString(),
-                completed: false
+                completed: false,
+                time_warning: timeWarning,
+                time_shifted: timeShifted
               };
               await db.events.save(newEvent);
+              bookedEvents.push(newEvent);
             }
           }
         }
@@ -491,10 +540,10 @@ export default function NoteEditorPage() {
       const isToday = cellDate.getTime() === today.getTime();
       
       // Check if this date matches any review milestones
-      const isMilestone = milestones.some((m) => {
-        return m.getDate() === cellDate.getDate() && 
-               m.getMonth() === cellDate.getMonth() &&
-               m.getFullYear() === cellDate.getFullYear();
+      const matchedMilestone = milestones.find((m) => {
+        return m.date.getDate() === cellDate.getDate() && 
+               m.date.getMonth() === cellDate.getMonth() &&
+               m.date.getFullYear() === cellDate.getFullYear();
       });
       
       const isDeadline = deadlineDate && 
@@ -507,8 +556,14 @@ export default function NoteEditorPage() {
         dayClass = "bg-primary text-white font-bold rounded-full shadow-sm";
       } else if (isDeadline) {
         dayClass = "bg-error text-white font-bold rounded-full shadow-sm";
-      } else if (isMilestone) {
-        dayClass = "border-2 border-primary text-primary font-bold rounded-full";
+      } else if (matchedMilestone) {
+        if (matchedMilestone.hasWarning) {
+          dayClass = "border-2 border-error text-error font-bold rounded-full bg-error/10";
+        } else if (matchedMilestone.shifted) {
+          dayClass = "border-2 border-[#715c00] text-[#715c00] font-bold rounded-full bg-[#715c00]/10";
+        } else {
+          dayClass = "border-2 border-primary text-primary font-bold rounded-full bg-primary/10";
+        }
       }
       
       const isSelectable = planningMode === 'backward' && cellDate > today;

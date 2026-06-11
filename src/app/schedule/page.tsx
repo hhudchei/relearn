@@ -546,6 +546,18 @@ export default function SchedulePage() {
                     })}
                   </div>
                 )}
+                {event.time_warning && !event.completed && (
+                  <div className="flex items-center gap-1.5 mt-2.5 p-2 bg-error/10 border border-error/20 rounded-lg text-error font-semibold text-[10px]">
+                    <span className="material-symbols-outlined text-[14px]">warning</span>
+                    Insufficient free time. Consider shifting to another day.
+                  </div>
+                )}
+                {event.time_shifted && !event.time_warning && !event.completed && (
+                  <div className="flex items-center gap-1.5 mt-2.5 p-2 bg-[#715c00]/10 border border-[#715c00]/20 rounded-lg text-[#715c00] font-semibold text-[10px]">
+                    <span className="material-symbols-outlined text-[14px]">info</span>
+                    Date automatically shifted to find free time.
+                  </div>
+                )}
               </div>
               
               {/* Mark as Done Checkbox */}

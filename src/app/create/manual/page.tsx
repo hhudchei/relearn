@@ -2,9 +2,9 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { db, Note, CalendarEvent, Tag } from '@/utils/db';
+import { db, Note, CalendarEvent, Tag, UserRoutine, SpecialFreeTime, SchedulerSettings } from '@/utils/db';
 import { useAppShell } from '@/components/AppShell';
-import { calculateNextReview, getPreviewMilestones, getBackwardMilestones } from '@/utils/scheduler';
+import { calculateNextReview, getPreviewMilestones, getBackwardMilestones, findBestReviewDate } from '@/utils/scheduler';
 
 export default function CreateManualEventPage() {
   const router = useRouter();
@@ -31,7 +31,29 @@ export default function CreateManualEventPage() {
   // Calendar states
   const [currentCalendarMonth, setCurrentCalendarMonth] = useState(new Date().getMonth());
   const [currentCalendarYear, setCurrentCalendarYear] = useState(new Date().getFullYear());
-  const [milestones, setMilestones] = useState<Date[]>([]);
+  const [milestones, setMilestones] = useState<{ date: Date, shifted: boolean, hasWarning: boolean }[]>([]);
+
+  // Time Manager states
+  const [routines, setRoutines] = useState<UserRoutine[]>([]);
+  const [specials, setSpecials] = useState<SpecialFreeTime[]>([]);
+  const [bookedEvents, setBookedEvents] = useState<CalendarEvent[]>([]);
+  const [schedulerSettings, setSchedulerSettings] = useState<SchedulerSettings | null>(null);
+
+  useEffect(() => {
+    const loadTimeData = async () => {
+      const [r, s, e, settings] = await Promise.all([
+        db.routines.getAll(),
+        db.specialFreeTimes.getAll(),
+        db.events.getAll(),
+        db.schedulerSettings.get()
+      ]);
+      setRoutines(r);
+      setSpecials(s);
+      setBookedEvents(e);
+      setSchedulerSettings(settings);
+    };
+    loadTimeData();
+  }, []);
 
   // Scroll and shadow state for horizontal tags selector
   const tagContainerRef = React.useRef<HTMLDivElement>(null);
@@ -66,17 +88,27 @@ export default function CreateManualEventPage() {
   // Update milestones preview calendar
   useEffect(() => {
     const sDate = new Date(startDate);
+    let previewDates: Date[] = [];
     if (planningMode === 'backward' && deadlineDate) {
       const deadline = new Date(deadlineDate);
       if (!isNaN(deadline.getTime())) {
-        const previewDates = getBackwardMilestones(difficulty, deadline, sDate);
-        setMilestones(previewDates);
-        return;
+        previewDates = getBackwardMilestones(difficulty, deadline, sDate, schedulerSettings?.targetRetention);
       }
+    } else {
+      previewDates = getPreviewMilestones(difficulty, sDate, schedulerSettings?.targetRetention);
     }
-    const previewDates = getPreviewMilestones(difficulty, sDate);
-    setMilestones(previewDates);
-  }, [difficulty, planningMode, deadlineDate, startDate]);
+
+    if (schedulerSettings && routines.length >= 0) {
+      const adjusted = previewDates.map(d => findBestReviewDate(
+        d, routines, specials, bookedEvents, 
+        schedulerSettings.shiftWindowDays, 
+        schedulerSettings.reviewDurationMinutes
+      ));
+      setMilestones(adjusted);
+    } else {
+      setMilestones(previewDates.map(d => ({ date: d, shifted: false, hasWarning: false })));
+    }
+  }, [difficulty, planningMode, deadlineDate, startDate, schedulerSettings, routines, specials, bookedEvents]);
 
   // Adjust calendar view to match dates
   useEffect(() => {
@@ -212,24 +244,22 @@ export default function CreateManualEventPage() {
         if (planningMode === 'backward' && deadlineDate) {
           const deadline = new Date(deadlineDate);
           if (!isNaN(deadline.getTime())) {
-            const backwardMilestones = getBackwardMilestones(difficulty, deadline, sDate);
+            const backwardMilestones = getBackwardMilestones(difficulty, deadline, sDate, schedulerSettings?.targetRetention);
             nextReviewDate = backwardMilestones[0].toLocaleDateString('en-CA');
             reps = 1;
-            ef = difficulty === 'easy' ? 2.65 : difficulty === 'hard' ? 2.3 : 2.5;
+            ef = difficulty === 'easy' ? 2.65 : difficulty === 'hard' ? 2.3 : 2.5; // proxy for stability
             prevInt = 1;
           } else {
             showToast('Invalid deadline date, falling back to forward scheduling', 'info');
-            const state = { repetitions: 0, easeFactor: 2.5, previousInterval: 0 };
-            const sched = calculateNextReview(difficulty, state);
+            const sched = calculateNextReview(difficulty, { repetitions: 0, easeFactor: 2.5, previousInterval: 0 }, schedulerSettings?.targetRetention);
             reps = sched.repetitions;
             ef = sched.easeFactor;
             prevInt = sched.nextInterval;
             nextReviewDate = sched.nextReviewDate.toLocaleDateString('en-CA');
           }
         } else {
-          // Forward SM-2 from Start Date
-          const state = { repetitions: 0, easeFactor: 2.5, previousInterval: 0 };
-          const sched = calculateNextReview(difficulty, state);
+          // Forward from Start Date
+          const sched = calculateNextReview(difficulty, { repetitions: 0, easeFactor: 2.5, previousInterval: 0 }, schedulerSettings?.targetRetention);
           reps = sched.repetitions;
           ef = sched.easeFactor;
           prevInt = sched.nextInterval;
@@ -265,24 +295,48 @@ export default function CreateManualEventPage() {
 
         // Generate events for all 5 milestones
         const milestoneDates = planningMode === 'backward' && deadlineDate
-          ? getBackwardMilestones(difficulty, new Date(deadlineDate), sDate)
-          : getPreviewMilestones(difficulty, sDate);
+          ? getBackwardMilestones(difficulty, new Date(deadlineDate), sDate, schedulerSettings?.targetRetention)
+          : getPreviewMilestones(difficulty, sDate, schedulerSettings?.targetRetention);
 
         for (let i = 0; i < milestoneDates.length; i++) {
-          const mDateStr = milestoneDates[i].toLocaleDateString('en-CA');
+          let mDate = milestoneDates[i];
+          let timeWarning = false;
+          let timeShifted = false;
+          let eventTime = '09:00';
+
+          if (schedulerSettings) {
+            const best = findBestReviewDate(
+              mDate,
+              routines,
+              specials,
+              bookedEvents,
+              schedulerSettings.shiftWindowDays,
+              schedulerSettings.reviewDurationMinutes,
+              noteId
+            );
+            mDate = best.date;
+            timeWarning = best.hasWarning;
+            timeShifted = best.shifted;
+            eventTime = best.time;
+          }
+
+          const mDateStr = mDate.toLocaleDateString('en-CA');
           const newEvent: CalendarEvent = {
             id: `event-note-${noteId}-${i}`,
             title: `${title} Review ${i + 1}`,
             type: 'review',
             date: mDateStr,
-            time: '09:00', // default review time
+            time: eventTime,
             tags: selectedTags,
             description: `Spaced repetition review ${i + 1} for: ${title}`,
             note_id: noteId,
             created_at: new Date().toISOString(),
-            completed: false
+            completed: false,
+            time_warning: timeWarning,
+            time_shifted: timeShifted
           };
           reviewEvents.push(newEvent);
+          bookedEvents.push(newEvent); // Update local array to prevent overlaps
         }
       }
 
@@ -330,10 +384,10 @@ export default function CreateManualEventPage() {
       const isToday = cellDate.getTime() === today.getTime();
       const isStart = cellDate.getTime() === sDate.getTime();
 
-      const isMilestone = milestones.some((m) => {
-        return m.getDate() === cellDate.getDate() &&
-               m.getMonth() === cellDate.getMonth() &&
-               m.getFullYear() === cellDate.getFullYear();
+      const matchedMilestone = milestones.find((m) => {
+        return m.date.getDate() === cellDate.getDate() &&
+               m.date.getMonth() === cellDate.getMonth() &&
+               m.date.getFullYear() === cellDate.getFullYear();
       });
 
       const isDeadline = planningMode === 'backward' && deadlineDate &&
@@ -346,8 +400,14 @@ export default function CreateManualEventPage() {
         dayClass = "bg-primary text-white font-bold rounded-full shadow-sm";
       } else if (isDeadline) {
         dayClass = "bg-error text-white font-bold rounded-full shadow-sm";
-      } else if (isMilestone) {
-        dayClass = "border-2 border-primary text-primary font-bold rounded-full";
+      } else if (matchedMilestone) {
+        if (matchedMilestone.hasWarning) {
+          dayClass = "border-2 border-error text-error font-bold rounded-full bg-error/10";
+        } else if (matchedMilestone.shifted) {
+          dayClass = "border-2 border-[#715c00] text-[#715c00] font-bold rounded-full bg-[#715c00]/10";
+        } else {
+          dayClass = "border-2 border-primary text-primary font-bold rounded-full bg-primary/10";
+        }
       }
 
       const isSelectable = planningMode === 'backward' && cellDate > sDate;

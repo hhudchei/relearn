@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { db, UserRoutine, SpecialFreeTime, StudyStats } from '@/utils/db';
 import { useAppShell } from '@/components/AppShell';
+import { recalculateAllFutureEvents } from '@/utils/scheduler';
 
 export default function TimeManagerPage() {
   const { showToast } = useAppShell();
@@ -161,9 +162,13 @@ export default function TimeManagerPage() {
       setRoutines(updatedRoutines);
       setIsRoutineModalOpen(false);
       showToast(editingRoutine ? 'Routine updated' : 'Routine added', 'success');
-      
       // Auto sync calculated capacity with weekly stats goal
       await syncGoalToStats(updatedRoutines);
+      
+      // Recalculate schedules based on new routines
+      showToast('Recalculating schedules...', 'info');
+      await recalculateAllFutureEvents();
+      showToast('Schedules updated!', 'success');
     } catch (e) {
       showToast('Failed to save routine', 'error');
     }
@@ -177,6 +182,10 @@ export default function TimeManagerPage() {
       setRoutines(updatedRoutines);
       showToast('Routine deleted', 'success');
       await syncGoalToStats(updatedRoutines);
+      
+      showToast('Recalculating schedules...', 'info');
+      await recalculateAllFutureEvents();
+      showToast('Schedules updated!', 'success');
     } catch (e) {
       showToast('Failed to delete routine', 'error');
     }
@@ -237,6 +246,10 @@ export default function TimeManagerPage() {
       setSpecials(updatedSpecials);
       setIsSpecialModalOpen(false);
       showToast(editingSpecial ? 'Special slot updated' : 'Special slot added', 'success');
+      
+      showToast('Recalculating schedules...', 'info');
+      await recalculateAllFutureEvents();
+      showToast('Schedules updated!', 'success');
     } catch (e) {
       showToast('Failed to save special slot', 'error');
     }
@@ -248,6 +261,10 @@ export default function TimeManagerPage() {
       await db.specialFreeTimes.delete(id);
       setSpecials(specials.filter((s) => s.id !== id));
       showToast('Special slot deleted', 'success');
+      
+      showToast('Recalculating schedules...', 'info');
+      await recalculateAllFutureEvents();
+      showToast('Schedules updated!', 'success');
     } catch (e) {
       showToast('Failed to delete slot', 'error');
     }
