@@ -433,8 +433,11 @@ export const db = {
         if (!error && data && data.length > 0) return data as Tag[];
         
         // Seed defaults
-        const defaultTagsForUser = DEFAULT_TAGS.map(t => ({ ...t, user_id: user.user.id, id: undefined }));
-        await supabase.from('tags').upsert(defaultTagsForUser);
+        const defaultTagsForUser = DEFAULT_TAGS.map(t => {
+          const { id, ...rest } = t;
+          return { ...rest, user_id: user.user.id };
+        });
+        await supabase.from('tags').insert(defaultTagsForUser);
         const { data: newTags } = await supabase.from('tags').select('*').eq('user_id', user.user.id);
         if (newTags) return newTags as Tag[];
       }
@@ -571,11 +574,13 @@ export const db = {
           if (!error && data && data.length > 0) return data as UserRoutine[];
           
           // Seed defaults
-          const defaultRoutinesForUser = DEFAULT_ROUTINES.map(r => ({ ...r, user_id: user.user.id }));
-          // Note: we let supabase generate id or we provide the existing ones if uuid allows
-          await supabase.from('routines').upsert(defaultRoutinesForUser.map(r => ({...r, id: undefined})));
+          const defaultRoutinesForUser = DEFAULT_ROUTINES.map(r => {
+            const { id, ...rest } = r;
+            return { ...rest, user_id: user.user.id };
+          });
+          await supabase.from('routines').insert(defaultRoutinesForUser);
           const { data: newRoutines } = await supabase.from('routines').select('*').eq('user_id', user.user.id);
-          if (newRoutines) return newRoutines as UserRoutine[];
+          if (newRoutines && newRoutines.length > 0) return newRoutines as UserRoutine[];
         } catch (e) {
           console.warn('Supabase routines table not found, falling back to localStorage');
         }
