@@ -11,6 +11,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const handleGuestBypass = () => {
     setUserMode('guest');
@@ -18,17 +19,49 @@ export default function LoginPage() {
     router.push('/');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) {
       showToast('Please fill in all fields', 'error');
       return;
     }
     
-    // Simulate Login/Sign up
-    setUserMode('guest'); // Default fallback for now unless Supabase is configured
-    showToast(isSignUp ? 'Account created successfully!' : 'Welcome back!', 'success');
-    router.push('/');
+    const { supabase } = await import('@/utils/db');
+    
+    if (!supabase) {
+      showToast('Supabase not configured. Connecting as Guest.', 'info');
+      setUserMode('guest');
+      router.push('/');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      if (isSignUp) {
+        const { error } = await supabase.auth.signUp({
+          email,
+          password,
+        });
+        if (error) throw error;
+        showToast('Account created successfully!', 'success');
+        setIsSignUp(false);
+        setPassword('');
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (error) throw error;
+        
+        setUserMode('supabase');
+        showToast('Welcome back!', 'success');
+        router.push('/');
+      }
+    } catch (err: any) {
+      showToast(err.message || 'Authentication failed', 'error');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -189,10 +222,17 @@ export default function LoginPage() {
               <div className="pt-4 space-y-3">
                 <button
                   type="submit"
-                  className="w-full bg-primary hover:bg-[#143887] text-on-primary font-semibold py-3.5 rounded-full shadow-sm hover:shadow-md transition-all active:scale-[0.98] flex justify-center items-center gap-2 cursor-pointer"
+                  disabled={loading}
+                  className="w-full bg-primary hover:bg-[#143887] text-on-primary font-semibold py-3.5 rounded-full shadow-sm hover:shadow-md transition-all active:scale-[0.98] flex justify-center items-center gap-2 cursor-pointer disabled:opacity-70"
                 >
-                  <span>{isSignUp ? 'Sign Up' : 'Login'}</span>
-                  <span className="material-symbols-outlined text-base">arrow_forward</span>
+                  {loading ? (
+                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      <span>{isSignUp ? 'Sign Up' : 'Login'}</span>
+                      <span className="material-symbols-outlined text-base">arrow_forward</span>
+                    </>
+                  )}
                 </button>
 
                 <div className="relative flex items-center py-2">
