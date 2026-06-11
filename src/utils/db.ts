@@ -276,6 +276,16 @@ export function setStorageMode(mode: 'guest' | 'supabase') {
   }
 }
 
+async function withUser<T>(item: T): Promise<T & { user_id?: string }> {
+  if (supabase) {
+    const { data: user } = await supabase.auth.getUser();
+    if (user?.user) {
+      return { ...item, user_id: user.user.id };
+    }
+  }
+  return item as T & { user_id?: string };
+}
+
 // ==========================================
 // 4. LOCALSTORAGE IMPLEMENTATION (GUEST MODE)
 // ==========================================
@@ -344,7 +354,7 @@ export const db = {
 
     async save(note: Note): Promise<Note> {
       if (getStorageMode() === 'supabase' && supabase) {
-        const { data, error } = await supabase.from('notes').upsert(note).select().single();
+        const { data, error } = await supabase.from('notes').upsert(await withUser(note)).select().single();
         if (!error && data) return data as Note;
       }
       // Fallback
@@ -417,15 +427,23 @@ export const db = {
   tags: {
     async getAll(): Promise<Tag[]> {
       if (getStorageMode() === 'supabase' && supabase) {
-        const { data, error } = await supabase.from('tags').select('*');
-        if (!error && data) return data as Tag[];
+        const { data: user } = await supabase.auth.getUser();
+        if (!user?.user) return [];
+        const { data, error } = await supabase.from('tags').select('*').eq('user_id', user.user.id);
+        if (!error && data && data.length > 0) return data as Tag[];
+        
+        // Seed defaults
+        const defaultTagsForUser = DEFAULT_TAGS.map(t => ({ ...t, user_id: user.user.id, id: undefined }));
+        await supabase.from('tags').upsert(defaultTagsForUser);
+        const { data: newTags } = await supabase.from('tags').select('*').eq('user_id', user.user.id);
+        if (newTags) return newTags as Tag[];
       }
       return getLocalData<Tag[]>(LOCAL_KEYS.TAGS, DEFAULT_TAGS);
     },
 
     async save(tag: Tag): Promise<Tag> {
       if (getStorageMode() === 'supabase' && supabase) {
-        const { data, error } = await supabase.from('tags').upsert(tag).select().single();
+        const { data, error } = await supabase.from('tags').upsert(await withUser(tag)).select().single();
         if (!error && data) return data as Tag;
       }
       const tags = getLocalData<Tag[]>(LOCAL_KEYS.TAGS, DEFAULT_TAGS);
@@ -462,7 +480,7 @@ export const db = {
 
     async save(event: CalendarEvent): Promise<CalendarEvent> {
       if (getStorageMode() === 'supabase' && supabase) {
-        const { data, error } = await supabase.from('events').upsert(event).select().single();
+        const { data, error } = await supabase.from('events').upsert(await withUser(event)).select().single();
         if (!error && data) return data as CalendarEvent;
       }
       const events = getLocalData<CalendarEvent[]>(LOCAL_KEYS.EVENTS, DEFAULT_EVENTS);
@@ -510,7 +528,7 @@ export const db = {
 
     async save(stats: StudyStats): Promise<StudyStats> {
       if (getStorageMode() === 'supabase' && supabase) {
-        const { data, error } = await supabase.from('stats').upsert(stats).select().single();
+        const { data, error } = await supabase.from('stats').upsert(await withUser(stats)).select().single();
         if (!error && data) return data as StudyStats;
       }
       setLocalData(LOCAL_KEYS.STATS, stats);
@@ -547,8 +565,17 @@ export const db = {
     async getAll(): Promise<UserRoutine[]> {
       if (getStorageMode() === 'supabase' && supabase) {
         try {
-          const { data, error } = await supabase.from('routines').select('*');
-          if (!error && data) return data as UserRoutine[];
+          const { data: user } = await supabase.auth.getUser();
+          if (!user?.user) return [];
+          const { data, error } = await supabase.from('routines').select('*').eq('user_id', user.user.id);
+          if (!error && data && data.length > 0) return data as UserRoutine[];
+          
+          // Seed defaults
+          const defaultRoutinesForUser = DEFAULT_ROUTINES.map(r => ({ ...r, user_id: user.user.id }));
+          // Note: we let supabase generate id or we provide the existing ones if uuid allows
+          await supabase.from('routines').upsert(defaultRoutinesForUser.map(r => ({...r, id: undefined})));
+          const { data: newRoutines } = await supabase.from('routines').select('*').eq('user_id', user.user.id);
+          if (newRoutines) return newRoutines as UserRoutine[];
         } catch (e) {
           console.warn('Supabase routines table not found, falling back to localStorage');
         }
@@ -559,7 +586,7 @@ export const db = {
     async save(routine: UserRoutine): Promise<UserRoutine> {
       if (getStorageMode() === 'supabase' && supabase) {
         try {
-          const { data, error } = await supabase.from('routines').upsert(routine).select().single();
+          const { data, error } = await supabase.from('routines').upsert(await withUser(routine)).select().single();
           if (!error && data) return data as UserRoutine;
         } catch (e) {
           console.warn('Supabase routines save failed, falling back to localStorage');
@@ -605,10 +632,10 @@ export const db = {
       return getLocalData<SpecialFreeTime[]>(LOCAL_KEYS.SPECIAL_SLOTS, DEFAULT_SPECIAL_SLOTS);
     },
 
-    async save(special: SpecialFreeTime): Promise<SpecialFreeTime> {
+    async save(slot: SpecialFreeTime): Promise<SpecialFreeTime> {
       if (getStorageMode() === 'supabase' && supabase) {
         try {
-          const { data, error } = await supabase.from('special_free_times').upsert(special).select().single();
+          const { data, error } = await supabase.from('special_free_times').upsert(await withUser(slot)).select().single();
           if (!error && data) return data as SpecialFreeTime;
         } catch (e) {
           console.warn('Supabase special_free_times save failed, falling back to localStorage');
