@@ -46,6 +46,12 @@ export default function SettingsPage() {
         const savedTheme = localStorage.getItem('relearn_theme');
         const isDark = savedTheme ? savedTheme === 'dark' : document.documentElement.classList.contains('dark');
         setThemeMode(isDark ? 'dark' : 'light');
+        
+        const savedContrast = localStorage.getItem('relearn_high_contrast');
+        const isHighContrast = savedContrast === 'true';
+        setHighContrast(isHighContrast);
+        if (isHighContrast) document.documentElement.classList.add('high-contrast');
+        else document.documentElement.classList.remove('high-contrast');
       }
     };
     
@@ -84,6 +90,20 @@ export default function SettingsPage() {
       }
       showToast(`Switched to ${mode} mode`, 'success');
     }
+  };
+
+  const toggleHighContrast = () => {
+    const newVal = !highContrast;
+    setHighContrast(newVal);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('relearn_high_contrast', newVal.toString());
+      if (newVal) {
+        document.documentElement.classList.add('high-contrast');
+      } else {
+        document.documentElement.classList.remove('high-contrast');
+      }
+    }
+    showToast(`High contrast ${newVal ? 'enabled' : 'disabled'}`, 'info');
   };
 
   const handleLogout = () => {
@@ -201,7 +221,7 @@ export default function SettingsPage() {
               <span className="font-label-sm text-xs text-on-surface-variant">Enhance UI visibility</span>
             </div>
             <button
-              onClick={() => { setHighContrast(!highContrast); showToast(`High contrast ${!highContrast ? 'enabled' : 'disabled'}`, 'info'); }}
+              onClick={toggleHighContrast}
               className={`w-12 h-6 rounded-full relative transition-colors duration-200 flex items-center px-1 cursor-pointer ${highContrast ? 'bg-primary' : 'bg-slate-200'}`}
             >
               <span className={`w-4 h-4 bg-white rounded-full absolute transition-all duration-200 ${highContrast ? 'right-1' : 'left-1'} shadow-sm`} />

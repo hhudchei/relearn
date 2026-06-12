@@ -292,3 +292,74 @@ body {
   background: rgba(137, 166, 251, 0.3);
   color: inherit;
 }
+
+/* 5. HIGH CONTRAST THEME OVERRIDES */
+html.high-contrast {
+  /* Extreme text contrast */
+  --color-on-background: #000000;
+  --color-on-surface: #000000;
+  --color-on-surface-variant: #000000;
+  --color-outline: #000000;
+  --color-outline-variant: #000000;
+  
+  /* Brighten backgrounds slightly to maximize difference */
+  --color-background: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #ffffff;
+  --color-surface-container: #ffffff;
+}
+
+html.high-contrast.dark {
+  /* Extreme text contrast for dark mode */
+  --color-on-background: #ffffff;
+  --color-on-surface: #ffffff;
+  --color-on-surface-variant: #ffffff;
+  --color-outline: #ffffff;
+  --color-outline-variant: #ffffff;
+  
+  /* Pitch black backgrounds */
+  --color-background: #000000;
+  --color-surface: #000000;
+  --color-surface-container-lowest: #000000;
+  --color-surface-container-low: #000000;
+  --color-surface-container: #000000;
+}
+
+/* Force text colors when high contrast is active */
+.high-contrast .text-on-surface-variant,
+.high-contrast .text-slate-400,
+.high-contrast .text-slate-500,
+.high-contrast .text-slate-600,
+.high-contrast .text-on-surface,
+.high-contrast .text-on-background {
+  color: var(--color-on-background) !important;
+}
+
+/* Thicker, more visible borders */
+.high-contrast .border,
+.high-contrast .border-slate-100,
+.high-contrast .border-slate-200,
+.high-contrast .border-white\/40 {
+  border-width: 2px !important;
+  border-color: var(--color-on-background) !important;
+}
+
+/* Convert soft shadows to hard borders */
+.high-contrast .shadow-soft,
+.high-contrast .shadow-md,
+.high-contrast .shadow-sm {
+  box-shadow: none !important;
+  border: 2px solid var(--color-on-background) !important;
+}
+
+/* Ensure glass panels are opaque in high contrast */
+.high-contrast .glass-card,
+.high-contrast .glass-panel,
+.high-contrast .bg-white\/40,
+.high-contrast .bg-white\/60,
+.high-contrast .bg-slate-50\/80 {
+  background-color: var(--color-background) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}

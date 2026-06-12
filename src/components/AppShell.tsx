@@ -90,6 +90,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         document.documentElement.classList.remove('dark');
         document.documentElement.classList.add('light');
       }
+
+      const savedContrast = localStorage.getItem('relearn_high_contrast');
+      if (savedContrast === 'true') {
+        document.documentElement.classList.add('high-contrast');
+      } else {
+        document.documentElement.classList.remove('high-contrast');
+      }
     }
   }, []);
 
