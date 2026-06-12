@@ -125,7 +125,7 @@ export default function SettingsPage() {
       <section className="flex items-center gap-6 p-6 rounded-2xl bg-white/40 backdrop-blur-xl border border-slate-100 shadow-soft">
         <div className="relative group">
           <div className="w-20 h-20 rounded-full object-cover border-4 border-white shadow-sm bg-primary/10 flex items-center justify-center text-primary font-epilogue text-3xl font-bold">
-            {userMode === 'guest' ? 'G' : 'AJ'}
+            {name ? name.charAt(0).toUpperCase() : 'G'}
           </div>
           <button
             onClick={() => showToast('Avatar updates are simulated in this version', 'info')}
@@ -150,7 +150,7 @@ export default function SettingsPage() {
               />
             </div>
             <p className="font-label-md text-xs text-on-surface-variant flex items-center gap-1.5 font-semibold">
-              Level {level} Learner <span className="w-1.5 h-1.5 bg-outline-variant rounded-full" /> {userMode === 'guest' ? 'Guest Member' : 'Premium Member'}
+              Level {level} Learner <span className="w-1.5 h-1.5 bg-outline-variant rounded-full" /> {userMode === 'guest' ? 'Local Storage Session' : 'Cloud Session'}
             </p>
           </div>
         </div>

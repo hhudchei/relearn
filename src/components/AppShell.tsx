@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { db, getStorageMode, setStorageMode, Tag } from '@/utils/db';
+import { db, getStorageMode, setStorageMode, Tag, supabase } from '@/utils/db';
 
 // Toast Message Interface
 interface Toast {
@@ -33,6 +33,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [userMode, setUserModeState] = useState<'guest' | 'supabase'>('guest');
   const [tags, setTags] = useState<Tag[]>([]);
   const [stats, setStats] = useState<{ weeklyGoalHours: number; currentHours: number }>({ weeklyGoalHours: 20, currentHours: 0 });
+  const [userName, setUserName] = useState('Guest Profile');
 
   const calculateCurrentWeekHours = (sessions: { date: string; durationMinutes: number }[]) => {
     const today = new Date();
@@ -92,10 +93,20 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Fetch stats when drawer is opened
   useEffect(() => {
     if (isDrawerOpen) {
       fetchStats();
+      const fetchName = async () => {
+        if (getStorageMode() === 'supabase' && supabase) {
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user) {
+            setUserName(user.user_metadata?.name || user.email?.split('@')[0] || 'Guest Profile');
+          }
+        } else {
+          setUserName(typeof window !== 'undefined' ? localStorage.getItem('relearn_guest_name') || 'Guest Profile' : 'Guest Profile');
+        }
+      };
+      fetchName();
     }
   }, [isDrawerOpen]);
 
@@ -185,14 +196,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <div className="px-8 pt-12 pb-8">
                 <div className="flex items-center gap-4 mb-6">
                   <div className="w-16 h-16 rounded-[1.25rem] overflow-hidden shadow-md bg-primary/10 flex items-center justify-center text-primary font-epilogue text-xl font-bold">
-                    {userMode === 'guest' ? 'G' : 'AJ'}
+                    {userName ? userName.charAt(0).toUpperCase() : 'G'}
                   </div>
                   <div>
                     <h2 className="font-headline-md text-on-surface text-lg font-semibold">
-                      {userMode === 'guest' ? 'Guest Scholar' : 'Alex Johnson'}
+                      {userName}
                     </h2>
                     <p className="font-label-md text-on-surface-variant/70 text-sm">
-                      {userMode === 'guest' ? 'Local Storage Session' : 'Premium Scholar'}
+                      {userMode === 'guest' ? 'Local Storage Session' : 'Cloud Session'}
                     </p>
                   </div>
                 </div>
