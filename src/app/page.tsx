@@ -138,6 +138,49 @@ export default function DashboardPage() {
     router.push(`/library/${id}`);
   };
 
+  const handleMarkAsDone = async (note: Note, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      const dateStr = note.next_review_date;
+      const noteEvent = events.find(
+        (ev) => ev.note_id === note.id && ev.date === dateStr && ev.type === 'review'
+      );
+
+      if (noteEvent) {
+        const updatedEvent = { ...noteEvent, completed: true };
+        await db.events.save(updatedEvent);
+        
+        const updatedEventsList = events.map(ev => ev.id === noteEvent.id ? updatedEvent : ev);
+        setEvents(updatedEventsList);
+        
+        const noteEventsAll = updatedEventsList.filter(ev => ev.note_id === note.id && ev.type === 'review');
+        const uncompletedNoteEvents = noteEventsAll
+          .filter(ev => !ev.completed)
+          .sort((a, b) => a.date.localeCompare(b.date));
+          
+        const nextReviewDate = uncompletedNoteEvents.length > 0 ? uncompletedNoteEvents[0].date : 'N/A';
+        
+        const updatedNote = { ...note, next_review_date: nextReviewDate };
+        await db.notes.save(updatedNote);
+      } else {
+        const updatedNote = { ...note, next_review_date: 'N/A' };
+        await db.notes.save(updatedNote);
+      }
+      
+      const allNotes = await db.notes.getAll();
+      const todayStr = new Date().toLocaleDateString('en-CA');
+      const filtered = allNotes.filter(
+        (n) => n.next_review_date <= todayStr && !n.is_deleted
+      );
+      setDueNotes(filtered);
+      
+      showToast('Review marked as done!', 'success');
+    } catch (err) {
+      console.error('Error marking as done:', err);
+      showToast('Failed to mark as done', 'error');
+    }
+  };
+
   const getCardStyle = (note: Note) => {
     const primaryTag = note.tags[0];
     if (primaryTag) {
@@ -293,18 +336,27 @@ export default function DashboardPage() {
                     <span className="material-symbols-outlined p-2 rounded-lg" style={{ backgroundColor: cardBgClass ? `${cardBgClass}80` : 'rgba(255,255,255,0.4)' }}>
                       {note.difficulty === 'easy' ? 'sentiment_very_satisfied' : note.difficulty === 'hard' ? 'sentiment_dissatisfied' : 'sentiment_satisfied'}
                     </span>
-                    {(() => {
-                      const styleDetails = getTagStyleDetails(primaryTag);
-                      return (
-                        <span 
-                          style={styleDetails.style}
-                          className={`font-label-sm text-xs px-3 py-1 rounded-full flex items-center gap-1 font-semibold ${styleDetails.className}`}
-                        >
-                          <span className="material-symbols-outlined text-xs">{styleDetails.icon}</span>
-                          {primaryTag}
-                        </span>
-                      );
-                    })()}
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={(e) => handleMarkAsDone(note, e)}
+                        className="w-7 h-7 rounded-full flex items-center justify-center border-2 border-slate-200 hover:border-secondary hover:text-secondary text-transparent transition-all cursor-pointer bg-white/50 backdrop-blur-sm shadow-sm"
+                        title="Mark as done"
+                      >
+                        <span className="material-symbols-outlined text-base font-bold">check</span>
+                      </button>
+                      {(() => {
+                        const styleDetails = getTagStyleDetails(primaryTag);
+                        return (
+                          <span 
+                            style={styleDetails.style}
+                            className={`font-label-sm text-xs px-3 py-1 rounded-full flex items-center gap-1 font-semibold ${styleDetails.className}`}
+                          >
+                            <span className="material-symbols-outlined text-xs">{styleDetails.icon}</span>
+                            {primaryTag}
+                          </span>
+                        );
+                      })()}
+                    </div>
                   </div>
 
                   <div className="z-10 mt-2 flex-grow flex flex-col justify-between">
