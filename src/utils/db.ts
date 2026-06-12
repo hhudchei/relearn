@@ -242,6 +242,7 @@ export const db = {
     async save(note: Note): Promise<Note> {
       if (getStorageMode() === 'supabase' && supabase) {
         const { data, error } = await supabase.from('notes').upsert(await withUser(note)).select().single();
+        if (error) console.error('Supabase notes upsert error:', error);
         if (!error && data) return data as Note;
       }
       // Fallback
@@ -371,6 +372,7 @@ export const db = {
     async save(event: CalendarEvent): Promise<CalendarEvent> {
       if (getStorageMode() === 'supabase' && supabase) {
         const { data, error } = await supabase.from('events').upsert(await withUser(event)).select().single();
+        if (error) console.error('Supabase events upsert error:', error);
         if (!error && data) return data as CalendarEvent;
       }
       const events = getLocalData<CalendarEvent[]>(LOCAL_KEYS.EVENTS, DEFAULT_EVENTS);
