@@ -16,7 +16,29 @@ export default function InfoPage() {
       </div>
 
       <div className="flex flex-col gap-4 mt-2">
-        <h2 className="font-headline-sm text-lg font-bold text-on-surface mt-2">The Core Concept</h2>
+        <h2 className="font-headline-sm text-lg font-bold text-on-surface mt-2">เกี่ยวกับ Relearn</h2>
+        <div className="p-5 rounded-2xl bg-white border border-slate-100 shadow-soft">
+          <p className="text-sm text-on-surface-variant leading-relaxed mb-3">
+            <strong>Relearn</strong> คือแอปพลิเคชันที่ออกแบบมาเพื่อเป็นผู้ช่วยในการทบทวนบทเรียนอย่างมีประสิทธิภาพ
+            หัวใจหลักของแอปพลิเคชันนี้คือ การจดบันทึก (Note) และการนำกลับมาทบทวนอย่างเป็นระบบ
+          </p>
+          <p className="text-sm text-on-surface-variant leading-relaxed font-medium">
+            โดยผู้ใช้งานสามารถสร้างบันทึกได้ 2 รูปแบบ ได้แก่:
+          </p>
+          <ul className="list-disc pl-5 text-sm text-on-surface-variant space-y-2 mt-2 mb-4">
+            <li><strong>แบบทบทวนครั้งเดียว (One-time Review):</strong> สามารถกำหนดเวลาในการทบทวนเพื่อแจ้งเตือนไม่ให้ลืมเนื้อหาที่สำคัญ</li>
+            <li><strong>แบบเว้นระยะทบทวน (Spaced Repetition):</strong> การทบทวนแบบเว้นช่วงเวลา ซึ่งจะช่วยให้ผู้ใช้งานสามารถจดจำเนื้อหาได้ดียิ่งขึ้นและจดจำได้ยาวนานขึ้น</li>
+          </ul>
+          <p className="text-sm text-on-surface-variant leading-relaxed font-medium">
+            นอกจากนี้ Relearn ยังมีฟีเจอร์การใช้งานที่ช่วยอำนวยความสะดวกเพิ่มเติม ได้แก่:
+          </p>
+          <ul className="list-disc pl-5 text-sm text-on-surface-variant space-y-2 mt-2">
+            <li><strong>หน้าตารางเวลา (Schedule):</strong> ระบบที่จะช่วยให้คุณสามารถจัดการและดูตารางการทบทวนของคุณได้อย่างเป็นระเบียบ</li>
+            <li><strong>หน้าคลังบันทึก (Library):</strong> เมื่อบันทึกเริ่มมีจำนวนมากและจำได้ไม่หมด คุณสามารถค้นหาบันทึกที่ต้องการได้อย่างรวดเร็ว โดยรองรับการค้นหาทั้งจากการพิมพ์ชื่อบันทึก และการค้นหาด้วยป้ายกำกับ (Tags)</li>
+          </ul>
+        </div>
+
+        <h2 className="font-headline-sm text-lg font-bold text-on-surface mt-6">The Core Concept</h2>
         <div className="p-5 rounded-2xl bg-white border border-slate-100 shadow-soft">
           <p className="text-sm text-on-surface-variant leading-relaxed">
             <strong>Relearn</strong> is a highly intelligent learning assistant built around the science of <em>Spaced Repetition</em>. Instead of blindly forcing you to review topics on rigid intervals, Relearn actively reads your personal calendar (via the Time Manager) and intelligently shifts your study sessions to days where you actually have free time.
