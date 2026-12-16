@@ -22,7 +22,21 @@ export default function TrashCanPage() {
   };
 
   useEffect(() => {
-    loadDeletedNotes();
+    let active = true;
+    const init = async () => {
+      try {
+        const trash = await db.notes.getDeleted();
+        if (active) setDeletedNotes(trash);
+      } catch (e) {
+        console.error('Error fetching trash notes:', e);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void init();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleRestore = async (id: string, title: string) => {

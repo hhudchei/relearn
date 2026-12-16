@@ -63,7 +63,7 @@ export default function InfoPage() {
           </p>
           <ul className="list-disc pl-5 text-sm text-on-surface-variant space-y-2">
             <li><strong>Availability Awareness:</strong> You set your regular study hours (e.g. 7-8 PM on Weekdays) in the <em>Time Manager</em>. The app continuously calculates exactly how many minutes of free time you have left on any given day.</li>
-            <li><strong>Tag Clash Prevention:</strong> If you try to schedule two different notes that share the <em>exact same tag</em> (e.g. 'Math') on the exact same day, the system will actively prevent them from clashing to avoid mental fatigue.</li>
+            <li><strong>Tag Clash Prevention:</strong> If you try to schedule two different notes that share the <em>exact same tag</em> (e.g. &apos;Math&apos;) on the exact same day, the system will actively prevent them from clashing to avoid mental fatigue.</li>
             <li><strong>Dynamic Shifting:</strong> If your ideal review day is fully booked, or if it has a Tag Clash, the algorithm will automatically shift the review to an adjacent day (+/- 1 day) that is completely free.</li>
           </ul>
         </div>

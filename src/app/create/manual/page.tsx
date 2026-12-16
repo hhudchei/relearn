@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { db, Note, CalendarEvent, Tag, UserRoutine, SpecialFreeTime, SchedulerSettings } from '@/utils/db';
 import { formatDisplayDate, formatTime12h } from '@/utils/dateTime';
@@ -33,7 +33,6 @@ export default function CreateManualEventPage() {
   // Calendar states
   const [currentCalendarMonth, setCurrentCalendarMonth] = useState(new Date().getMonth());
   const [currentCalendarYear, setCurrentCalendarYear] = useState(new Date().getFullYear());
-  const [milestones, setMilestones] = useState<{ date: Date, shifted: boolean, hasWarning: boolean }[]>([]);
 
   // Time Manager states
   const [routines, setRoutines] = useState<UserRoutine[]>([]);
@@ -87,8 +86,8 @@ export default function CreateManualEventPage() {
     }
   }, [tags]);
 
-  // Update milestones preview calendar
-  useEffect(() => {
+  // Compute milestones preview calendar
+  const milestones = useMemo<{ date: Date; shifted: boolean; hasWarning: boolean }[]>(() => {
     const sDate = new Date(startDate);
     let previewDates: Date[] = [];
     if (planningMode === 'backward' && deadlineDate) {
@@ -101,37 +100,33 @@ export default function CreateManualEventPage() {
     }
 
     if (schedulerSettings && routines.length >= 0) {
-      const adjusted = previewDates.map(d => findBestReviewDate(
-        d, routines, specials, bookedEvents, 
-        schedulerSettings.shiftWindowDays, 
+      return previewDates.map(d => findBestReviewDate(
+        d, routines, specials, bookedEvents,
+        schedulerSettings.shiftWindowDays,
         schedulerSettings.reviewDurationMinutes
       ));
-      setMilestones(adjusted);
-    } else {
-      setMilestones(previewDates.map(d => ({ date: d, shifted: false, hasWarning: false })));
     }
+    return previewDates.map(d => ({ date: d, shifted: false, hasWarning: false }));
   }, [difficulty, planningMode, deadlineDate, startDate, schedulerSettings, routines, specials, bookedEvents]);
 
-  // Adjust calendar view to match dates
-  useEffect(() => {
-    if (deadlineDate) {
-      const d = new Date(deadlineDate);
-      if (!isNaN(d.getTime())) {
-        setCurrentCalendarMonth(d.getMonth());
-        setCurrentCalendarYear(d.getFullYear());
-      }
+  const syncCalendarToDate = (dateStr: string) => {
+    if (!dateStr) return;
+    const d = new Date(dateStr);
+    if (!isNaN(d.getTime())) {
+      setCurrentCalendarMonth(d.getMonth());
+      setCurrentCalendarYear(d.getFullYear());
     }
-  }, [deadlineDate]);
+  };
 
-  useEffect(() => {
-    if (startDate) {
-      const d = new Date(startDate);
-      if (!isNaN(d.getTime())) {
-        setCurrentCalendarMonth(d.getMonth());
-        setCurrentCalendarYear(d.getFullYear());
-      }
-    }
-  }, [startDate]);
+  const handleStartDateChange = (val: string) => {
+    setStartDate(val);
+    syncCalendarToDate(val);
+  };
+
+  const handleDeadlineDateChange = (val: string) => {
+    setDeadlineDate(val);
+    syncCalendarToDate(val);
+  };
 
   const handlePrevMonth = () => {
     if (currentCalendarMonth === 0) {
@@ -171,7 +166,7 @@ export default function CreateManualEventPage() {
     try {
       const noteId = crypto.randomUUID();
       let newNote: Note;
-      let reviewEvents: CalendarEvent[] = [];
+      const reviewEvents: CalendarEvent[] = [];
 
       if (creationType === 'one-off') {
         // One-off review note (Single Event)
@@ -262,8 +257,8 @@ export default function CreateManualEventPage() {
 
         const isGuestMode = localStorage.getItem('relearn_storage_mode') === 'guest';
         if (isGuestMode) {
-          (newNote as any).planning_mode = planningMode;
-          (newNote as any).deadline_date = deadlineDate;
+          newNote.planning_mode = planningMode;
+          newNote.deadline_date = deadlineDate;
         }
 
         // Generate events for all 5 milestones
@@ -351,7 +346,6 @@ export default function CreateManualEventPage() {
       const cellDate = new Date(currentCalendarYear, currentCalendarMonth, day);
       cellDate.setHours(0, 0, 0, 0);
 
-      const isToday = cellDate.getTime() === today.getTime();
       const isStart = cellDate.getTime() === sDate.getTime();
 
       const matchedMilestone = milestones.find((m) => {
@@ -389,7 +383,7 @@ export default function CreateManualEventPage() {
           const monthStr = String(cellDate.getMonth() + 1).padStart(2, '0');
           const dayStr = String(cellDate.getDate()).padStart(2, '0');
           const dateStr = `${yearStr}-${monthStr}-${dayStr}`;
-          setDeadlineDate(dateStr);
+          handleDeadlineDateChange(dateStr);
           showToast(`Deadline set to ${cellDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`, 'success');
         }
       };
@@ -553,7 +547,7 @@ export default function CreateManualEventPage() {
                       type="date"
                       value={startDate}
                       onChange={(e) => {
-                        setStartDate(e.target.value);
+                        handleStartDateChange(e.target.value);
                         setIsEditingStartDate(false);
                       }}
                       onBlur={() => setIsEditingStartDate(false)}
@@ -620,7 +614,7 @@ export default function CreateManualEventPage() {
                   type="date"
                   min={new Date(new Date(startDate).getTime() + 86400000).toLocaleDateString('en-CA')}
                   value={deadlineDate}
-                  onChange={(e) => setDeadlineDate(e.target.value)}
+                  onChange={(e) => handleDeadlineDateChange(e.target.value)}
                   className="w-full px-3 py-2 bg-surface-container-low text-on-surface text-xs rounded-lg border border-slate-200 outline-none focus:border-primary cursor-pointer font-semibold"
                 />
               </div>

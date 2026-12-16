@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { db, StudyStats, Note, CalendarEvent, Tag } from '@/utils/db';
+import { db } from '@/utils/db';
 import { resolveTagHex } from '@/utils/tagStyles';
 import { useAppShell } from '@/components/AppShell';
 
@@ -109,23 +109,6 @@ export default function StatsPage() {
   }, [tags]);
 
   // ── Derived computations ─────────────────────────────────────────────────────
-  const getTotalStudyHours = () => {
-    if (!derived) return 0;
-    return Math.round((derived.sessions.reduce((a, s) => a + s.durationMinutes, 0) / 60) * 10) / 10;
-  };
-
-  const getWeeklyPercent = () => {
-    if (!derived) return 0;
-    const todayDate = new Date();
-    const weekStart = new Date(todayDate);
-    weekStart.setDate(todayDate.getDate() - 6);
-    weekStart.setHours(0, 0, 0, 0);
-    const weekMins = derived.sessions
-      .filter(s => new Date(s.date) >= weekStart)
-      .reduce((a, s) => a + s.durationMinutes, 0);
-    return Math.min(Math.round((weekMins / 60 / derived.weeklyGoalHours) * 100), 100);
-  };
-
   const getCompletionRate = () => {
     if (!derived || derived.totalEvents === 0) return 0;
     return Math.round((derived.completedEvents / derived.totalEvents) * 100);
@@ -160,7 +143,6 @@ export default function StatsPage() {
           const isFuture = cellDate > today;
 
           let bg = 'bg-slate-100';
-          let opacity = 1;
           if (!isFuture && mins > 0) {
             if (mins < 30) bg = 'bg-secondary-fixed opacity-60';
             else if (mins < 60) bg = 'bg-secondary-fixed-dim';
@@ -193,15 +175,10 @@ export default function StatsPage() {
     );
   }
 
-  const weeklyPercent = getWeeklyPercent();
   const completionRate = getCompletionRate();
   const easeMeta = getEaseLabel(derived.avgEaseFactor);
   const strokeDash = 314.159;
-  const weeklyOffset = strokeDash - (strokeDash * weeklyPercent) / 100;
   const completionOffset = strokeDash - (strokeDash * completionRate) / 100;
-
-  // Tag bar max for scaling
-  const maxTagCount = derived.tagDistribution[0]?.count ?? 1;
 
   return (
     <div className="max-w-[1140px] mx-auto px-gutter py-8 animate-fade-in">
@@ -235,7 +212,7 @@ export default function StatsPage() {
               {derived.streak >= 7 ? '🔥 On fire! Keep it up!' : derived.streak >= 3 ? 'Great consistency!' : 'Start your streak today!'}
             </div>
             <p className="text-[10px] text-on-surface-variant/60 mt-3 leading-relaxed">
-              <strong>What this means:</strong> How many consecutive days you've logged a study session. Missing one day resets the streak — log even 5 minutes to keep it alive.
+              <strong>What this means:</strong> How many consecutive days you&apos;ve logged a study session. Missing one day resets the streak — log even 5 minutes to keep it alive.
             </p>
           </div>
         </div>
@@ -273,7 +250,7 @@ export default function StatsPage() {
                 <span className="text-on-surface-variant">{derived.totalEvents - derived.completedEvents} remaining</span>
               </div>
               <p className="text-[10px] text-on-surface-variant/70 mt-1 leading-relaxed">
-                % of scheduled review events you've marked as done. Higher = better review discipline.
+                % of scheduled review events you&apos;ve marked as done. Higher = better review discipline.
               </p>
             </div>
           </div>
@@ -369,7 +346,7 @@ export default function StatsPage() {
           </div>
 
           <p className="text-[10px] text-on-surface-variant/70 leading-relaxed">
-            <strong>Ease Factor (EF)</strong> is the SM-2 algorithm's measure of how easily you recall a note. EF starts at 2.5. Low scores mean you're finding the material hard; high scores mean it's feeling natural. Reviewing consistently keeps this healthy.
+            <strong>Ease Factor (EF)</strong> is the SM-2 algorithm&apos;s measure of how easily you recall a note. EF starts at 2.5. Low scores mean you&apos;re finding the material hard; high scores mean it&apos;s feeling natural. Reviewing consistently keeps this healthy.
           </p>
         </div>
 
@@ -398,7 +375,7 @@ export default function StatsPage() {
 
           <div className="flex flex-col gap-2 text-[10px] text-on-surface-variant/70 leading-relaxed">
             <p>
-              <strong className="text-on-surface-variant">Overdue</strong> means the note's next review date has passed without you reviewing it. The SM-2 algorithm's effectiveness degrades if reviews are skipped — try to clear overdue notes quickly.
+              <strong className="text-on-surface-variant">Overdue</strong> means the note&apos;s next review date has passed without you reviewing it. The SM-2 algorithm&apos;s effectiveness degrades if reviews are skipped — try to clear overdue notes quickly.
             </p>
             <div className="h-px bg-slate-100 my-1" />
             <div className="flex justify-between items-center">

@@ -8,7 +8,7 @@ import { useAppShell } from '@/components/AppShell';
 
 export default function LibraryPage() {
   const router = useRouter();
-  const { showToast, tags } = useAppShell();
+  const { tags } = useAppShell();
 
   const [notes, setNotes] = useState<Note[]>([]);
   const [searchQuery, setSearchQuery] = useState('');

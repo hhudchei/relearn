@@ -28,6 +28,8 @@ export interface Note {
   is_deleted: boolean;
   deleted_at: string | null;
   scheduling_type?: 'one-off' | 'spaced';
+  planning_mode?: 'forward' | 'backward';
+  deadline_date?: string;
 }
 
 export interface CalendarEvent {
@@ -321,10 +323,13 @@ export const db = {
         if (!error && data && data.length > 0) return data as Tag[];
         
         // Seed defaults
-        const defaultTagsForUser = DEFAULT_TAGS.map(t => {
-          const { id, ...rest } = t;
-          return { ...rest, user_id: user.user.id };
-        });
+        const defaultTagsForUser = DEFAULT_TAGS.map(t => ({
+          name: t.name,
+          icon: t.icon,
+          color: t.color,
+          created_at: t.created_at,
+          user_id: user.user.id,
+        }));
         await supabase.from('tags').insert(defaultTagsForUser);
         const { data: newTags } = await supabase.from('tags').select('*').eq('user_id', user.user.id);
         if (newTags) return newTags as Tag[];
@@ -463,14 +468,18 @@ export const db = {
           if (!error && data && data.length > 0) return data as UserRoutine[];
           
           // Seed defaults
-          const defaultRoutinesForUser = DEFAULT_ROUTINES.map(r => {
-            const { id, ...rest } = r;
-            return { ...rest, user_id: user.user.id };
-          });
+          const defaultRoutinesForUser = DEFAULT_ROUTINES.map(r => ({
+            label: r.label,
+            dayOfWeek: r.dayOfWeek,
+            startTime: r.startTime,
+            endTime: r.endTime,
+            created_at: r.created_at,
+            user_id: user.user.id,
+          }));
           await supabase.from('routines').insert(defaultRoutinesForUser);
           const { data: newRoutines } = await supabase.from('routines').select('*').eq('user_id', user.user.id);
           if (newRoutines && newRoutines.length > 0) return newRoutines as UserRoutine[];
-        } catch (e) {
+        } catch {
           console.warn('Supabase routines table not found, falling back to localStorage');
         }
       }
@@ -482,7 +491,7 @@ export const db = {
         try {
           const { data, error } = await supabase.from('routines').upsert(await withUser(routine)).select().single();
           if (!error && data) return data as UserRoutine;
-        } catch (e) {
+        } catch {
           console.warn('Supabase routines save failed, falling back to localStorage');
         }
       }
@@ -502,7 +511,7 @@ export const db = {
         try {
           const { error } = await supabase.from('routines').delete().eq('id', id);
           if (!error) return true;
-        } catch (e) {
+        } catch {
           console.warn('Supabase routines delete failed, falling back to localStorage');
         }
       }
@@ -519,7 +528,7 @@ export const db = {
         try {
           const { data, error } = await supabase.from('special_free_times').select('*');
           if (!error && data) return data as SpecialFreeTime[];
-        } catch (e) {
+        } catch {
           console.warn('Supabase special_free_times table not found, falling back to localStorage');
         }
       }
@@ -531,7 +540,7 @@ export const db = {
         try {
           const { data, error } = await supabase.from('special_free_times').upsert(await withUser(slot)).select().single();
           if (!error && data) return data as SpecialFreeTime;
-        } catch (e) {
+        } catch {
           console.warn('Supabase special_free_times save failed, falling back to localStorage');
         }
       }
@@ -551,7 +560,7 @@ export const db = {
         try {
           const { error } = await supabase.from('special_free_times').delete().eq('id', id);
           if (!error) return true;
-        } catch (e) {
+        } catch {
           console.warn('Supabase special_free_times delete failed, falling back to localStorage');
         }
       }
@@ -573,34 +582,19 @@ export const db = {
   }
 };
 
-// Self-healing migration for default seed data consistency
+// Normalize legacy localStorage records missing optional fields
 if (typeof window !== 'undefined') {
   try {
     const rawNotes = localStorage.getItem(LOCAL_KEYS.NOTES);
-    let migratedNotes: Note[] = [];
-    let notesChanged = false;
-
     if (rawNotes) {
       const notes = JSON.parse(rawNotes) as Note[];
-      
-      // Inject note-4 if missing
-      if (!notes.some(n => n.id === 'note-4')) {
-        const chemistryNote = DEFAULT_NOTES.find(n => n.id === 'note-4');
-        if (chemistryNote) {
-          notes.push(chemistryNote);
-          notesChanged = true;
-        }
-      }
-
-      // Check and add scheduling_type if missing
+      let notesChanged = false;
       notes.forEach(note => {
         if (!note.scheduling_type) {
-          note.scheduling_type = note.id === 'note-4' ? 'one-off' : 'spaced';
+          note.scheduling_type = 'spaced';
           notesChanged = true;
         }
       });
-
-      migratedNotes = notes;
       if (notesChanged) {
         localStorage.setItem(LOCAL_KEYS.NOTES, JSON.stringify(notes));
       }
@@ -610,39 +604,17 @@ if (typeof window !== 'undefined') {
     if (rawEvents) {
       const events = JSON.parse(rawEvents) as CalendarEvent[];
       let eventsChanged = false;
-
-      // Add event-3 if missing
-      if (!events.some(e => e.id === 'event-3')) {
-        const cbEvent = DEFAULT_EVENTS.find(e => e.id === 'event-3');
-        if (cbEvent) {
-          events.push(cbEvent);
-          eventsChanged = true;
-        }
-      }
-
-      // Update event-2 if note_id is null or type is manual
-      const ev2Idx = events.findIndex(e => e.id === 'event-2');
-      if (ev2Idx > -1 && (!events[ev2Idx].note_id || events[ev2Idx].type === 'manual')) {
-        const seedEv2 = DEFAULT_EVENTS.find(e => e.id === 'event-2');
-        if (seedEv2) {
-          events[ev2Idx] = { ...seedEv2, completed: events[ev2Idx].completed ?? false };
-          eventsChanged = true;
-        }
-      }
-
-      // Check and initialize completed property for all events
       events.forEach(event => {
         if (event.completed === undefined) {
           event.completed = false;
           eventsChanged = true;
         }
       });
-
       if (eventsChanged) {
         localStorage.setItem(LOCAL_KEYS.EVENTS, JSON.stringify(events));
       }
     }
   } catch (e) {
-    console.error('Error migrating local seed data:', e);
+    console.error('Error normalizing local data:', e);
   }
 }

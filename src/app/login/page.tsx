@@ -57,8 +57,9 @@ export default function LoginPage() {
         showToast('Welcome back!', 'success');
         router.push('/');
       }
-    } catch (err: any) {
-      showToast(err.message || 'Authentication failed', 'error');
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Authentication failed';
+      showToast(message, 'error');
     } finally {
       setLoading(false);
     }
@@ -99,7 +100,7 @@ export default function LoginPage() {
                   <div>
                     <h3 className="font-headline-md text-base font-semibold text-on-surface mb-1 font-epilogue">Spaced Repetition</h3>
                     <p className="font-body-md text-xs text-on-surface-variant">
-                      Review at the perfect time. Our algorithm ensures you never forget what you've learned.
+                      Review at the perfect time. Our algorithm ensures you never forget what you&apos;ve learned.
                     </p>
                   </div>
                 </div>

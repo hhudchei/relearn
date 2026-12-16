@@ -231,7 +231,7 @@ export function getAvailableTimeBlocks(
   const isWeekend = date.getDay() === 0 || date.getDay() === 6;
   const isWeekday = !isWeekend;
 
-  let blocks: { start: number, end: number }[] = [];
+  const blocks: { start: number, end: number }[] = [];
 
   // 1. Gather raw blocks from routines
   for (const r of routines) {
@@ -394,10 +394,10 @@ export async function recalculateAllFutureEvents(): Promise<void> {
     const startDate = new Date(note.created_at);
     let newMilestones: Date[] = [];
     
-    if ((note as any).planning_mode === 'backward' && (note as any).deadline_date) {
-      newMilestones = getBackwardMilestones(note.difficulty as any, new Date((note as any).deadline_date), startDate, settings.targetRetention);
+    if (note.planning_mode === 'backward' && note.deadline_date) {
+      newMilestones = getBackwardMilestones(note.difficulty, new Date(note.deadline_date), startDate, settings.targetRetention);
     } else {
-      newMilestones = getPreviewMilestones(note.difficulty as any, startDate, settings.targetRetention);
+      newMilestones = getPreviewMilestones(note.difficulty, startDate, settings.targetRetention);
     }
     
     for (let i = 0; i < newMilestones.length; i++) {

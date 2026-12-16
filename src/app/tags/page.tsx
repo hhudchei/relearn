@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { db, Tag } from '@/utils/db';
 import { getTagColorStyle, PRESET_TAG_COLORS } from '@/utils/tagStyles';
 import { useAppShell } from '@/components/AppShell';

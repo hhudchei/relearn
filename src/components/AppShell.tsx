@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { db, getStorageMode, setStorageMode, Tag, supabase } from '@/utils/db';
@@ -32,51 +32,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [userMode, setUserModeState] = useState<'guest' | 'supabase'>('guest');
   const [tags, setTags] = useState<Tag[]>([]);
-  const [stats, setStats] = useState<{ weeklyGoalHours: number; currentHours: number }>({ weeklyGoalHours: 20, currentHours: 0 });
   const [userName, setUserName] = useState('Guest Profile');
 
-  const calculateCurrentWeekHours = (sessions: { date: string; durationMinutes: number }[]) => {
-    const today = new Date();
-    const day = today.getDay();
-    const diff = today.getDate() - day + (day === 0 ? -6 : 1); // adjust when day is Sunday
-    const monday = new Date(today.setDate(diff));
-    monday.setHours(0, 0, 0, 0);
-
-    const mondayStr = monday.toLocaleDateString('en-CA');
-    // Create a robust date range for current week
-    const nextSunday = new Date(monday.getTime() + 86400000 * 6);
-    nextSunday.setHours(23, 59, 59, 999);
-    const sundayStr = nextSunday.toLocaleDateString('en-CA');
-
-    let totalMinutes = 0;
-    (sessions || []).forEach(session => {
-      if (session.date >= mondayStr && session.date <= sundayStr) {
-        totalMinutes += session.durationMinutes;
-      }
-    });
-
-    return Math.round((totalMinutes / 60) * 10) / 10;
-  };
-
-  const fetchStats = async () => {
+  const refreshTags = useCallback(async () => {
     try {
-      const currentStats = await db.stats.get();
-      const currentWeekHours = calculateCurrentWeekHours(currentStats.sessions || []);
-      setStats({
-        weeklyGoalHours: currentStats.weeklyGoalHours || 20,
-        currentHours: currentWeekHours
-      });
+      const allTags = await db.tags.getAll();
+      setTags(allTags);
     } catch (e) {
-      console.error('Error fetching stats in shell:', e);
+      console.error('Error fetching tags in shell:', e);
     }
-  };
+  }, []);
 
   // Initialize storage mode, theme, and load tags
   useEffect(() => {
-    setUserModeState(getStorageMode());
-    refreshTags();
-    fetchStats();
-
     // Initialize theme from localStorage or system preference
     if (typeof window !== 'undefined') {
       const savedTheme = localStorage.getItem('relearn_theme');
@@ -98,33 +66,48 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         document.documentElement.classList.remove('high-contrast');
       }
     }
+
+    let cancelled = false;
+    const initShell = async () => {
+      const mode = getStorageMode();
+      try {
+        const allTags = await db.tags.getAll();
+        if (!cancelled) {
+          setUserModeState(mode);
+          setTags(allTags);
+        }
+      } catch (e) {
+        console.error('Error fetching tags in shell:', e);
+        if (!cancelled) {
+          setUserModeState(mode);
+        }
+      }
+    };
+    void initShell();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
-    if (isDrawerOpen) {
-      fetchStats();
-      const fetchName = async () => {
-        if (getStorageMode() === 'supabase' && supabase) {
-          const { data: { user } } = await supabase.auth.getUser();
-          if (user) {
-            setUserName(user.user_metadata?.name || user.email?.split('@')[0] || 'Guest Profile');
-          }
-        } else {
-          setUserName(typeof window !== 'undefined' ? localStorage.getItem('relearn_guest_name') || 'Guest Profile' : 'Guest Profile');
+    if (!isDrawerOpen) return;
+    let cancelled = false;
+    const fetchName = async () => {
+      if (getStorageMode() === 'supabase' && supabase) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user && !cancelled) {
+          setUserName(user.user_metadata?.name || user.email?.split('@')[0] || 'Guest Profile');
         }
-      };
-      fetchName();
-    }
+      } else if (!cancelled) {
+        setUserName(typeof window !== 'undefined' ? localStorage.getItem('relearn_guest_name') || 'Guest Profile' : 'Guest Profile');
+      }
+    };
+    void fetchName();
+    return () => {
+      cancelled = true;
+    };
   }, [isDrawerOpen]);
-
-  const refreshTags = async () => {
-    try {
-      const allTags = await db.tags.getAll();
-      setTags(allTags);
-    } catch (e) {
-      console.error('Error fetching tags in shell:', e);
-    }
-  };
 
   const setUserMode = (mode: 'guest' | 'supabase') => {
     setStorageMode(mode);

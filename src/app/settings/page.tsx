@@ -269,7 +269,7 @@ export default function SettingsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-semibold text-on-surface">Target Retention</p>
-                <p className="text-[10px] text-on-surface-variant mt-0.5">Review when you've forgotten this much</p>
+                <p className="text-[10px] text-on-surface-variant mt-0.5">Review when you&apos;ve forgotten this much</p>
               </div>
               <span className="text-2xl font-black text-primary font-epilogue">{retentionPct}%</span>
             </div>

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { db, Note, CalendarEvent, Tag } from '@/utils/db';
+import { db, Note, CalendarEvent } from '@/utils/db';
 import { formatDisplayDate, formatTime12h } from '@/utils/dateTime';
 import { useAppShell } from '@/components/AppShell';
 

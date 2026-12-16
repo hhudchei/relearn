@@ -38,25 +38,30 @@ export default function TimeManagerPage() {
 
   // Load all data on mount
   useEffect(() => {
-    loadAllData();
+    let active = true;
+    const loadAllData = async () => {
+      try {
+        const allRoutines = await db.routines.getAll();
+        const allSpecials = await db.specialFreeTimes.getAll();
+        const currentStats = await db.stats.get();
+        if (active) {
+          setRoutines(allRoutines);
+          setSpecials(allSpecials);
+          setStats(currentStats);
+        }
+      } catch (e) {
+        console.error('Error loading time manager data:', e);
+        if (active) showToast('Failed to load routines', 'error');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void loadAllData();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const loadAllData = async () => {
-    setLoading(true);
-    try {
-      const allRoutines = await db.routines.getAll();
-      const allSpecials = await db.specialFreeTimes.getAll();
-      const currentStats = await db.stats.get();
-      setRoutines(allRoutines);
-      setSpecials(allSpecials);
-      setStats(currentStats);
-    } catch (e) {
-      console.error('Error loading time manager data:', e);
-      showToast('Failed to load routines', 'error');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   // Helper to calculate total weekly study capacity
   const calculateWeeklyCapacity = (routineList: UserRoutine[]) => {
@@ -153,7 +158,7 @@ export default function TimeManagerPage() {
       showToast('Recalculating schedules...', 'info');
       await recalculateAllFutureEvents();
       showToast('Schedules updated!', 'success');
-    } catch (e) {
+    } catch {
       showToast('Failed to save routine', 'error');
     }
   };
@@ -170,7 +175,7 @@ export default function TimeManagerPage() {
       showToast('Recalculating schedules...', 'info');
       await recalculateAllFutureEvents();
       showToast('Schedules updated!', 'success');
-    } catch (e) {
+    } catch {
       showToast('Failed to delete routine', 'error');
     }
   };
@@ -234,7 +239,7 @@ export default function TimeManagerPage() {
       showToast('Recalculating schedules...', 'info');
       await recalculateAllFutureEvents();
       showToast('Schedules updated!', 'success');
-    } catch (e) {
+    } catch {
       showToast('Failed to save special slot', 'error');
     }
   };
@@ -249,7 +254,7 @@ export default function TimeManagerPage() {
       showToast('Recalculating schedules...', 'info');
       await recalculateAllFutureEvents();
       showToast('Schedules updated!', 'success');
-    } catch (e) {
+    } catch {
       showToast('Failed to delete slot', 'error');
     }
   };
@@ -416,7 +421,7 @@ export default function TimeManagerPage() {
                   <span className="material-symbols-outlined text-4xl text-outline-variant">schedule</span>
                   <div>
                     <h4 className="font-headline-md text-base font-semibold text-on-surface">No single slots</h4>
-                    <p className="text-on-surface-variant text-xs mt-1">Log one-off free times that don't repeat weekly.</p>
+                    <p className="text-on-surface-variant text-xs mt-1">Log one-off free times that don&apos;t repeat weekly.</p>
                   </div>
                 </div>
               ) : (
@@ -509,7 +514,7 @@ export default function TimeManagerPage() {
                 </label>
                 <select
                   value={routineDay}
-                  onChange={(e) => setRoutineDay(e.target.value as any)}
+                  onChange={(e) => setRoutineDay(e.target.value as UserRoutine['dayOfWeek'])}
                   className="px-4 py-3 bg-surface-container text-on-surface text-sm rounded-xl outline-none border-0"
                 >
                   <option value="Every Day">Every Day</option>

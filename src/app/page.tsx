@@ -38,16 +38,16 @@ export default function DashboardPage() {
       return;
     }
 
-    // Pick a random quote
-    const randomIdx = Math.floor(Math.random() * STUDY_QUOTES.length);
-    setQuote(STUDY_QUOTES[randomIdx]);
-
     const loadData = async () => {
       try {
         const allNotes = await db.notes.getAll();
         const allEvents = await db.events.getAll();
         const todayStr = new Date().toLocaleDateString('en-CA');
         
+        // Pick a random quote
+        const randomIdx = Math.floor(Math.random() * STUDY_QUOTES.length);
+        setQuote(STUDY_QUOTES[randomIdx]);
+
         // Due notes are those where next_review_date is <= today
         const filtered = allNotes.filter(
           (note) => note.next_review_date <= todayStr && !note.is_deleted

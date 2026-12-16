@@ -18,111 +18,6 @@ export default function SchedulePage() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Fetch all calendar events and notes on mount
-  useEffect(() => {
-    const loadEventsAndNotes = async () => {
-      try {
-        const allNotes = await db.notes.getAll();
-        setNotes(allNotes);
-        const allEvents = await db.events.getAll();
-        setEvents(allEvents);
-        // Run sync and repair proactively
-        await syncAndRepairEvents(allEvents);
-      } catch (e) {
-        console.error('Error fetching calendar events:', e);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadEventsAndNotes();
-  }, []);
-
-  const formatDateLocal = (date: Date) => toLocalDateKey(date);
-
-  const getEventDetails = (event: CalendarEvent) => {
-    // 1. Resolve primary tag color if event has tags
-    let hexColor = '';
-    let hasTagColor = false;
-    
-    if (event.tags && event.tags.length > 0) {
-      const matchedTag = findTagByName(tags, event.tags[0]);
-      if (matchedTag) {
-        hexColor = resolveTagHex(matchedTag.color, '#747682');
-        hasTagColor = true;
-      }
-    }
-    
-    // 2. Fall back to event-type colors if no tag color is found
-    if (!hasTagColor) {
-      if (event.type === 'manual' || !event.note_id) {
-        hexColor = '#747682'; // Slate grey for manual
-      } else {
-        const linkedNote = notes.find(n => n.id === event.note_id);
-        const isSpaced = linkedNote ? (linkedNote.scheduling_type === 'spaced') : true;
-        hexColor = isSpaced ? '#3c5aaa' : '#715c00'; // Primary periwinkle vs Tertiary amber
-      }
-    }
-    
-    // 3. Determine icon and name based on type
-    let icon = 'calendar_month';
-    let typeName = 'Manual Event';
-    
-    if (event.type === 'review' && event.note_id) {
-      const linkedNote = notes.find(n => n.id === event.note_id);
-      const isSpaced = linkedNote ? (linkedNote.scheduling_type === 'spaced') : true;
-      icon = isSpaced ? 'sync' : 'sticky_note_2';
-      typeName = isSpaced ? 'Spaced Repetition' : 'One-off Review';
-    }
-
-    return {
-      icon,
-      typeName,
-      hexColor
-    };
-  };
-
-  const getTagStyleDetails = (tagName: string) => getTagBadgeStyle(tags, tagName, 'sell');
-
-  const handleToggleComplete = async (event: CalendarEvent) => {
-    try {
-      const updatedCompleted = !event.completed;
-      
-      // Update the event in database
-      const updatedEvent = { ...event, completed: updatedCompleted };
-      await db.events.save(updatedEvent);
-      
-      // Update local events state
-      setEvents(prev => prev.map(e => e.id === event.id ? updatedEvent : e));
-      
-      // If linked to a note, recalculate next_review_date
-      if (event.note_id && event.type === 'review') {
-        const allEvents = await db.events.getAll();
-        const noteEvents = allEvents.filter(e => e.note_id === event.note_id && e.type === 'review');
-        
-        // Find the earliest uncompleted event
-        const uncompletedNoteEvents = noteEvents
-          .filter(e => e.id === event.id ? !updatedCompleted : !e.completed)
-          .sort((a, b) => a.date.localeCompare(b.date));
-          
-        const nextReviewDate = uncompletedNoteEvents.length > 0 ? uncompletedNoteEvents[0].date : 'N/A';
-        
-        const note = await db.notes.getById(event.note_id);
-        if (note) {
-          note.next_review_date = nextReviewDate;
-          await db.notes.save(note);
-          
-          // Update local notes state
-          setNotes(prev => prev.map(n => n.id === note.id ? { ...n, next_review_date: nextReviewDate } : n));
-        }
-      }
-      
-      showToast(updatedCompleted ? 'Review marked as done!' : 'Review marked as incomplete', 'success');
-    } catch (e) {
-      console.error('Error toggling event completion:', e);
-      showToast('Failed to update event status', 'error');
-    }
-  };
-
   // Synchronize calendar events with notes: update titles/tags and repair missing note_ids
   const syncAndRepairEvents = async (allEvents: CalendarEvent[]) => {
     try {
@@ -254,6 +149,111 @@ export default function SchedulePage() {
       }
     } catch (e) {
       console.error('Error in syncAndRepairEvents:', e);
+    }
+  };
+
+  // Fetch all calendar events and notes on mount
+  useEffect(() => {
+    const loadEventsAndNotes = async () => {
+      try {
+        const allNotes = await db.notes.getAll();
+        setNotes(allNotes);
+        const allEvents = await db.events.getAll();
+        setEvents(allEvents);
+        // Run sync and repair proactively
+        await syncAndRepairEvents(allEvents);
+      } catch (e) {
+        console.error('Error fetching calendar events:', e);
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadEventsAndNotes();
+  }, []);
+
+  const formatDateLocal = (date: Date) => toLocalDateKey(date);
+
+  const getEventDetails = (event: CalendarEvent) => {
+    // 1. Resolve primary tag color if event has tags
+    let hexColor = '';
+    let hasTagColor = false;
+    
+    if (event.tags && event.tags.length > 0) {
+      const matchedTag = findTagByName(tags, event.tags[0]);
+      if (matchedTag) {
+        hexColor = resolveTagHex(matchedTag.color, '#747682');
+        hasTagColor = true;
+      }
+    }
+    
+    // 2. Fall back to event-type colors if no tag color is found
+    if (!hasTagColor) {
+      if (event.type === 'manual' || !event.note_id) {
+        hexColor = '#747682'; // Slate grey for manual
+      } else {
+        const linkedNote = notes.find(n => n.id === event.note_id);
+        const isSpaced = linkedNote ? (linkedNote.scheduling_type === 'spaced') : true;
+        hexColor = isSpaced ? '#3c5aaa' : '#715c00'; // Primary periwinkle vs Tertiary amber
+      }
+    }
+    
+    // 3. Determine icon and name based on type
+    let icon = 'calendar_month';
+    let typeName = 'Manual Event';
+    
+    if (event.type === 'review' && event.note_id) {
+      const linkedNote = notes.find(n => n.id === event.note_id);
+      const isSpaced = linkedNote ? (linkedNote.scheduling_type === 'spaced') : true;
+      icon = isSpaced ? 'sync' : 'sticky_note_2';
+      typeName = isSpaced ? 'Spaced Repetition' : 'One-off Review';
+    }
+
+    return {
+      icon,
+      typeName,
+      hexColor
+    };
+  };
+
+  const getTagStyleDetails = (tagName: string) => getTagBadgeStyle(tags, tagName, 'sell');
+
+  const handleToggleComplete = async (event: CalendarEvent) => {
+    try {
+      const updatedCompleted = !event.completed;
+      
+      // Update the event in database
+      const updatedEvent = { ...event, completed: updatedCompleted };
+      await db.events.save(updatedEvent);
+      
+      // Update local events state
+      setEvents(prev => prev.map(e => e.id === event.id ? updatedEvent : e));
+      
+      // If linked to a note, recalculate next_review_date
+      if (event.note_id && event.type === 'review') {
+        const allEvents = await db.events.getAll();
+        const noteEvents = allEvents.filter(e => e.note_id === event.note_id && e.type === 'review');
+        
+        // Find the earliest uncompleted event
+        const uncompletedNoteEvents = noteEvents
+          .filter(e => e.id === event.id ? !updatedCompleted : !e.completed)
+          .sort((a, b) => a.date.localeCompare(b.date));
+          
+        const nextReviewDate = uncompletedNoteEvents.length > 0 ? uncompletedNoteEvents[0].date : 'N/A';
+        
+        const note = await db.notes.getById(event.note_id);
+        if (note) {
+          note.next_review_date = nextReviewDate;
+          await db.notes.save(note);
+          
+          // Update local notes state
+          setNotes(prev => prev.map(n => n.id === note.id ? { ...n, next_review_date: nextReviewDate } : n));
+        }
+      }
+      
+      showToast(updatedCompleted ? 'Review marked as done!' : 'Review marked as incomplete', 'success');
+    } catch (e) {
+      console.error('Error toggling event completion:', e);
+      showToast('Failed to update event status', 'error');
     }
   };
 
