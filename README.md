@@ -6,6 +6,15 @@
 
 ---
 
+## Using Relearn
+
+Relearn is open for anyone to use:
+
+- **Create an Account (Cloud Sync):** Sign up on `/login` with your email and password to sync your notes, tags, study routines, schedule, and analytics securely via Supabase.
+- **Guest Mode:** Click **Continue as Guest** on `/login` to try the app immediately — data stays locally in your browser's `localStorage`.
+
+---
+
 ## Features
 
 - **Daily Review Dashboard (`/`)**: Shows notes due or overdue today in a Bento grid with one-click completion and daily study quotes.
@@ -20,9 +29,6 @@
 - **Analytics (`/stats`)**: Daily streak, review completion rate, library breakdown, overdue health, subject distribution, and a 12-week study consistency heatmap.
 - **Tag Manager (`/tags`)**: Organize topics with Material Symbols icons, preset theme colors, or a custom hex color picker.
 - **Accessibility & Customization (`/settings`)**: Light/Dark mode, **High Contrast** mode, and tunable scheduler parameters (Target Retention `60–95%`, Date Shift Window `±0–7 days`, Review Duration `5–120 min`).
-- **Dual Storage Mode (`/login`)**:
-  - **Guest Mode**: Works immediately with zero backend setup using browser `localStorage`.
-  - **Cloud Mode**: Syncs notes, tags, events, routines, and stats via **Supabase Auth & PostgreSQL**.
 
 ---
 
@@ -34,87 +40,20 @@
 | UI Library | [React 19](https://react.dev/) |
 | Language | [TypeScript 5](https://www.typescriptlang.org/) |
 | Styling | [Tailwind CSS v4](https://tailwindcss.com/) |
-| Backend / Auth | [Supabase](https://supabase.com/) (`@supabase/supabase-js`) + `localStorage` fallback |
+| Backend / Auth | [Supabase](https://supabase.com/) (`@supabase/supabase-js`) + `localStorage` Guest Mode |
 | Icons & Fonts | Google Fonts (`Epilogue`, `Lexend`, `Material Symbols Outlined`) |
 
 ---
 
-## Getting Started
+## Architecture & Project Structure
 
-### Prerequisites
+Relearn is a client-driven Next.js App Router application organized into three layers:
 
-- **Node.js** 20+ (LTS recommended)
-- **npm** (or compatible package manager)
-- *(Optional)* A [Supabase](https://supabase.com/) project if you want Cloud Mode authentication and sync.
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/angonny/relearn.git
-cd relearn
-```
-
-### 2. Install dependencies
-
-```bash
-npm install
-```
-
-### 3. Configure environment variables (optional)
-
-Copy `.env.example` to `.env.local`:
-
-```bash
-cp .env.example .env.local
-```
-
-Fill in your Supabase credentials in `.env.local`:
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
-```
-
-> **Note:** If you skip this step or leave the variables empty, Relearn automatically runs in **Guest Mode** using `localStorage`.
-
-### 4. Run the development server
-
-```bash
-npm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) in your browser. Click **Continue as Guest (No Login)** on `/login` to explore immediately.
-
----
-
-## Available Scripts
-
-| Command | Description |
-| --- | --- |
-| `npm run dev` | Start the Next.js development server |
-| `npm run build` | Create an optimized production build |
-| `npm run start` | Start the production server |
-| `npm run lint` | Run ESLint across the codebase |
-
----
-
-## Supabase Database Tables (Cloud Mode)
-
-When running in Cloud Mode (`supabase`), the application expects the following tables with Row Level Security (RLS) scoped by `user_id`:
-
-- `notes` — study notes, difficulty, spaced repetition state (`repetitions`, `easeFactor`, `previousInterval`, `next_review_date`, `scheduling_type`, soft-delete flags)
-- `tags` — user study tags (`name`, `icon`, `color`)
-- `events` — scheduled manual and review calendar events (`title`, `type`, `date`, `time`, `tags`, `note_id`, `completed`, `time_warning`, `time_shifted`)
-- `stats` — streak, longest streak, weekly goal hours, and study sessions
-- `routines` — recurring weekly free-time blocks (`label`, `dayOfWeek`, `startTime`, `endTime`)
-- `special_free_times` — one-off free-time slots (`label`, `date`, `startTime`, `endTime`)
-
----
-
-## Project Structure
+1. **Shell & Theme (`layout.tsx`, `AppShell.tsx`, `globals.css`)**: Persistent header, slide-out drawer, mobile bottom navigation bar, toast notifications, and Light / Dark / High Contrast themes.
+2. **Pages (`src/app/**/page.tsx`)**: Route-based views for dashboard, library, rich-text editor, calendar schedule, time manager, stats, tags, settings, info center, and trash.
+3. **Core Utilities (`src/utils/`)**: Unified data adapter (`db.ts`), Ebbinghaus time-aware scheduler (`scheduler.ts`), shared date/time helpers (`dateTime.ts`), and centralized tag styling (`tagStyles.ts`).
 
 ```text
-├── public/                     # Static assets
 ├── src/
 │   ├── app/
 │   │   ├── create/
@@ -124,33 +63,33 @@ When running in Cloud Mode (`supabase`), the application expects the following t
 │   │   ├── library/
 │   │   │   ├── [id]/           # Rich-text note editor & scheduling config
 │   │   │   └── page.tsx        # Searchable & filterable note library
-│   │   ├── login/              # Supabase Auth & Guest Mode entry
+│   │   ├── login/              # Account sign-up, login & Guest Mode entry
 │   │   ├── schedule/           # Month / Week / Day study calendar
 │   │   ├── settings/           # Profile, Theme, High Contrast & Scheduler settings
 │   │   ├── stats/              # Analytics & 12-week consistency heatmap
 │   │   ├── tags/               # Tag Manager with custom color wheel
 │   │   ├── time-manager/       # Weekly routines & one-off free time slots
 │   │   ├── trash/              # Soft-deleted notes recovery & purge
-│   │   ├── globals.css         # Tailwind v4 theme, dark mode & high-contrast overrides
+│   │   ├── globals.css         # Tailwind v4 theme, dark mode & high-contrast styles
 │   │   ├── layout.tsx          # Root layout, fonts & AppShell wrapper
 │   │   └── page.tsx            # Daily Review dashboard
 │   ├── components/
 │   │   └── AppShell.tsx        # Persistent header, drawer, bottom nav & toast context
 │   └── utils/
+│       ├── dateTime.ts         # Shared local date & 12-hour time formatting helpers
 │       ├── db.ts               # Unified Supabase + localStorage data adapter
-│       └── scheduler.ts        # Ebbinghaus forgetting curve & time-aware placement engine
-├── .env.example                # Environment variable template
-├── CONTRIBUTING.md             # Contribution guidelines
+│       ├── scheduler.ts        # Ebbinghaus forgetting curve & time-aware placement engine
+│       └── tagStyles.ts        # Centralized tag color & badge styling helpers
 ├── next.config.ts              # Next.js configuration
 └── package.json                # Dependencies & scripts
 ```
 
 ---
 
-## Contributing
+## Copyright & Usage (All Rights Reserved)
 
-Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting a pull request.
+Copyright © 2026 **hhudchei**. All Rights Reserved.
 
-## License
+This repository is made public **solely for viewing, learning, and educational reference**. You may read the source code to study how the application is built, but you may **not** copy, modify, redistribute, self-host, or use any part of this project for personal or commercial purposes without explicit prior written permission from the author.
 
-No license file is currently included in this repository. Please add a `LICENSE` file (e.g., MIT) before publishing publicly.
+> ซอร์สโค้ดใน repository นี้เปิดเผยเป็นสาธารณะ**เพื่อการอ่านและศึกษาเท่านั้น** สงวนลิขสิทธิ์ทั้งหมด (All Rights Reserved) ห้ามคัดลอก ดัดแปลง นำไป deploy เอง หรือเผยแพร่ต่อไม่ว่ากรณีใดๆ โดยไม่ได้รับอนุญาตเป็นลายลักษณ์อักษรจากผู้พัฒนา
