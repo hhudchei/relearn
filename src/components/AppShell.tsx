@@ -128,7 +128,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   // If onboarding/login route, skip layout shell scaffolding
   const isLoginPage = pathname === '/login';
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (supabase) {
+      try {
+        await supabase.auth.signOut();
+      } catch (e) {
+        console.error('Error signing out of Supabase:', e);
+      }
+    }
     localStorage.removeItem('relearn_storage_mode');
     setUserMode('guest');
     closeDrawer();

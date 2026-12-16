@@ -292,10 +292,9 @@ export default function DashboardPage() {
                   <div className="z-10 mt-2 flex-grow flex flex-col justify-between">
                     <div>
                       <h4 className="font-headline-md text-lg font-bold font-epilogue mb-2">{note.title}</h4>
-                      <p 
-                        className="text-sm opacity-85 line-clamp-3 leading-relaxed"
-                        dangerouslySetInnerHTML={{ __html: note.content.replace(/<[^>]*>/g, '').substring(0, 180) + '...' }}
-                      />
+                      <p className="text-sm opacity-85 line-clamp-3 leading-relaxed">
+                        {note.content.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').substring(0, 180)}...
+                      </p>
                     </div>
                     
                     <div className="mt-4 flex items-center justify-between text-xs opacity-85">

@@ -342,10 +342,9 @@ export default function LibraryPage() {
                   <p className="font-body-md text-xs text-on-surface-variant font-semibold">
                     {note.subtitle}
                   </p>
-                  <p 
-                    className="text-sm text-on-surface-variant opacity-80 mt-2 line-clamp-3 leading-relaxed"
-                    dangerouslySetInnerHTML={{ __html: note.content.replace(/<[^>]*>/g, '') }}
-                  />
+                  <p className="text-sm text-on-surface-variant opacity-80 mt-2 line-clamp-3 leading-relaxed">
+                    {note.content.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ')}
+                  </p>
                 </div>
 
                 <div className="pt-3 border-t border-outline-variant/20 flex items-center justify-between text-xs text-on-surface-variant font-semibold">

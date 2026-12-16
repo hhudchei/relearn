@@ -106,7 +106,14 @@ export default function SettingsPage() {
     showToast(`High contrast ${newVal ? 'enabled' : 'disabled'}`, 'info');
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (supabase) {
+      try {
+        await supabase.auth.signOut();
+      } catch (e) {
+        console.error('Error signing out of Supabase:', e);
+      }
+    }
     localStorage.removeItem('relearn_storage_mode');
     setUserMode('guest');
     showToast('Logged out of session', 'info');
