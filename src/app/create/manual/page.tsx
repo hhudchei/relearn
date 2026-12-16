@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { db, Note, CalendarEvent, Tag, UserRoutine, SpecialFreeTime, SchedulerSettings } from '@/utils/db';
+import { getSelectableTagStyle } from '@/utils/tagStyles';
 import { useAppShell } from '@/components/AppShell';
 import { calculateNextReview, getPreviewMilestones, getBackwardMilestones, findBestReviewDate } from '@/utils/scheduler';
 
@@ -157,37 +158,8 @@ export default function CreateManualEventPage() {
     }
   };
 
-  const getTagStyleDetails = (tag: Tag, isSelected: boolean) => {
-    const colorVal = tag.color;
-    
-    if (isSelected) {
-      if (colorVal.startsWith('#')) {
-        return {
-          style: {
-            backgroundColor: `${colorVal}26`, // 15% opacity
-            color: colorVal,
-            borderColor: `${colorVal}60`
-          },
-          className: 'border-2'
-        };
-      }
-      
-      let colorClass = 'bg-secondary-container text-on-secondary-container border-secondary/20';
-      if (colorVal === 'primary') colorClass = 'bg-[#3c5aaa]/20 text-[#3c5aaa] border-[#3c5aaa]/40';
-      else if (colorVal === 'secondary') colorClass = 'bg-[#49654d]/20 text-[#49654d] border-[#49654d]/40';
-      else if (colorVal === 'tertiary') colorClass = 'bg-[#715c00]/20 text-[#715c00] border-[#715c00]/40';
-      else if (colorVal === 'outline') colorClass = 'bg-[#747682]/20 text-[#747682] border-[#747682]/40';
-      else if (colorVal === 'error') colorClass = 'bg-[#ba1a1a]/20 text-[#ba1a1a] border-[#ba1a1a]/40';
-      
-      return {
-        className: `border-2 ${colorClass}`
-      };
-    }
-    
-    return {
-      className: 'bg-surface-container-low text-on-surface-variant border-2 border-transparent hover:bg-surface-variant'
-    };
-  };
+  const getTagStyleDetails = (tag: Tag, isSelected: boolean) =>
+    getSelectableTagStyle(tag.color, isSelected);
 
   const handleCreateEvent = async () => {
     if (!title.trim()) {

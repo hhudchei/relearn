@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { db, Tag } from '@/utils/db';
+import { getTagColorStyle, PRESET_TAG_COLORS } from '@/utils/tagStyles';
 import { useAppShell } from '@/components/AppShell';
 
 export default function TagManagerPage() {
@@ -16,13 +17,7 @@ export default function TagManagerPage() {
   const [selectedIcon, setSelectedIcon] = useState('science');
 
   // Predefined color presets (with display hex codes)
-  const colorsList: { key: string; hex: string }[] = [
-    { key: 'primary', hex: '#3c5aaa' },   // calm blue
-    { key: 'secondary', hex: '#49654d' }, // green
-    { key: 'tertiary', hex: '#715c00' },  // yellow/gold
-    { key: 'outline', hex: '#747682' },   // slate grey
-    { key: 'error', hex: '#ba1a1a' }      // error red
-  ];
+  const colorsList = PRESET_TAG_COLORS;
 
   // Predefined icons list
   const iconsList = [
@@ -92,27 +87,7 @@ export default function TagManagerPage() {
   );
 
   // Helper classes for tag rendering
-  const getTagStyleDetails = (colorVal: string) => {
-    if (colorVal.startsWith('#')) {
-      return {
-        style: {
-          backgroundColor: `${colorVal}26`, // ~15% opacity background
-          color: colorVal,
-          borderColor: `${colorVal}40`
-        },
-        className: 'border'
-      };
-    }
-    
-    switch (colorVal) {
-      case 'primary': return { className: 'bg-[#3c5aaa]/20 text-[#3c5aaa] border-[#3c5aaa]/10 border' };
-      case 'secondary': return { className: 'bg-[#49654d]/20 text-[#49654d] border-[#49654d]/10 border' };
-      case 'tertiary': return { className: 'bg-[#715c00]/20 text-[#715c00] border-[#715c00]/10 border' };
-      case 'outline': return { className: 'bg-[#747682]/20 text-[#747682] border-[#747682]/10 border' };
-      case 'error': return { className: 'bg-[#ba1a1a]/20 text-[#ba1a1a] border-[#ba1a1a]/10 border' };
-      default: return { className: 'bg-slate-100 text-slate-600 border-slate-200 border' };
-    }
-  };
+  const getTagStyleDetails = (colorVal: string) => getTagColorStyle(colorVal);
 
   return (
     <div className="max-w-[1140px] mx-auto px-gutter py-8 flex flex-col gap-8 animate-fade-in">

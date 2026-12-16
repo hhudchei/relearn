@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { db, Note, CalendarEvent } from '@/utils/db';
+import { getTagBadgeStyle, getTagCardStyle } from '@/utils/tagStyles';
 import { useAppShell } from '@/components/AppShell';
 
 const STUDY_QUOTES = [
@@ -181,72 +182,9 @@ export default function DashboardPage() {
     }
   };
 
-  const getCardStyle = (note: Note) => {
-    const primaryTag = note.tags[0];
-    if (primaryTag) {
-      const matchedTag = tags.find(t => t.name.toLowerCase() === primaryTag.toLowerCase());
-      if (matchedTag) {
-        const colorVal = matchedTag.color;
-        if (colorVal.startsWith('#')) {
-          return {
-            style: {
-              backgroundColor: `${colorVal}14`, // ~8% opacity background
-              borderColor: `${colorVal}33`,     // ~20% opacity border
-              color: colorVal
-            },
-            className: 'border'
-          };
-        }
-        
-        switch (colorVal) {
-          case 'primary': return { className: 'bg-[#3c5aaa]/10 text-[#3c5aaa] border-[#3c5aaa]/20 border' };
-          case 'secondary': return { className: 'bg-[#49654d]/10 text-[#49654d] border-[#49654d]/20 border' };
-          case 'tertiary': return { className: 'bg-[#715c00]/10 text-[#715c00] border-[#715c00]/20 border' };
-          case 'outline': return { className: 'bg-[#747682]/10 text-[#747682] border-[#747682]/20 border' };
-          case 'error': return { className: 'bg-[#ba1a1a]/10 text-[#ba1a1a] border-[#ba1a1a]/20 border' };
-          default: return { className: 'bg-surface-container-high text-on-surface' };
-        }
-      }
-    }
-    return { className: 'bg-surface-container-high text-on-surface' };
-  };
+  const getCardStyle = (note: Note) => getTagCardStyle(tags, note.tags[0]);
 
-  const getTagStyleDetails = (tagName: string) => {
-    const matchedTag = tags.find(t => t.name.toLowerCase() === tagName.toLowerCase());
-    if (matchedTag) {
-      const colorVal = matchedTag.color;
-      const icon = matchedTag.icon || 'local_offer';
-      
-      if (colorVal.startsWith('#')) {
-        return {
-          style: {
-            backgroundColor: `${colorVal}26`, // 15% opacity
-            color: colorVal,
-            borderColor: `${colorVal}40`
-          },
-          className: 'border',
-          icon
-        };
-      }
-      
-      let colorClass = 'bg-slate-100 text-slate-600 border-slate-200';
-      if (colorVal === 'primary') colorClass = 'bg-[#3c5aaa]/20 text-[#3c5aaa] border-[#3c5aaa]/10';
-      else if (colorVal === 'secondary') colorClass = 'bg-[#49654d]/20 text-[#49654d] border-[#49654d]/10';
-      else if (colorVal === 'tertiary') colorClass = 'bg-[#715c00]/20 text-[#715c00] border-[#715c00]/10';
-      else if (colorVal === 'outline') colorClass = 'bg-[#747682]/20 text-[#747682] border-[#747682]/10';
-      else if (colorVal === 'error') colorClass = 'bg-[#ba1a1a]/20 text-[#ba1a1a] border-[#ba1a1a]/10';
-      
-      return {
-        className: `border ${colorClass}`,
-        icon
-      };
-    }
-    
-    return {
-      className: 'bg-slate-100 text-slate-600 border-slate-200 border',
-      icon: 'local_offer'
-    };
-  };
+  const getTagStyleDetails = (tagName: string) => getTagBadgeStyle(tags, tagName);
 
   return (
     <div className="max-w-[1140px] mx-auto px-gutter py-8 flex flex-col gap-8 animate-fade-in">

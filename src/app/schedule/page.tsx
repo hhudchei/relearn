@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { db, CalendarEvent, Note } from '@/utils/db';
+import { findTagByName, getTagBadgeStyle, resolveTagHex } from '@/utils/tagStyles';
 import { useAppShell } from '@/components/AppShell';
 
 export default function SchedulePage() {
@@ -48,22 +49,9 @@ export default function SchedulePage() {
     let hasTagColor = false;
     
     if (event.tags && event.tags.length > 0) {
-      const primaryTagName = event.tags[0];
-      const matchedTag = tags.find(t => t.name.toLowerCase() === primaryTagName.toLowerCase());
+      const matchedTag = findTagByName(tags, event.tags[0]);
       if (matchedTag) {
-        const colorVal = matchedTag.color;
-        if (colorVal.startsWith('#')) {
-          hexColor = colorVal;
-        } else {
-          const presets: Record<string, string> = {
-            primary: '#3c5aaa',
-            secondary: '#49654d',
-            tertiary: '#715c00',
-            outline: '#747682',
-            error: '#ba1a1a'
-          };
-          hexColor = presets[colorVal] || '#747682';
-        }
+        hexColor = resolveTagHex(matchedTag.color, '#747682');
         hasTagColor = true;
       }
     }
@@ -97,42 +85,7 @@ export default function SchedulePage() {
     };
   };
 
-  const getTagStyleDetails = (tagName: string) => {
-    const matchedTag = tags.find(t => t.name.toLowerCase() === tagName.toLowerCase());
-    if (matchedTag) {
-      const colorVal = matchedTag.color;
-      const icon = matchedTag.icon || 'sell';
-      
-      if (colorVal.startsWith('#')) {
-        return {
-          style: {
-            backgroundColor: `${colorVal}26`, // 15% opacity
-            color: colorVal,
-            borderColor: `${colorVal}40`
-          },
-          className: 'border',
-          icon
-        };
-      }
-      
-      let colorClass = 'bg-slate-100 text-slate-600 border-slate-200';
-      if (colorVal === 'primary') colorClass = 'bg-[#3c5aaa]/20 text-[#3c5aaa] border-[#3c5aaa]/10';
-      else if (colorVal === 'secondary') colorClass = 'bg-[#49654d]/20 text-[#49654d] border-[#49654d]/10';
-      else if (colorVal === 'tertiary') colorClass = 'bg-[#715c00]/20 text-[#715c00] border-[#715c00]/10';
-      else if (colorVal === 'outline') colorClass = 'bg-[#747682]/20 text-[#747682] border-[#747682]/10';
-      else if (colorVal === 'error') colorClass = 'bg-[#ba1a1a]/20 text-[#ba1a1a] border-[#ba1a1a]/10';
-      
-      return {
-        className: `border ${colorClass}`,
-        icon
-      };
-    }
-    
-    return {
-      className: 'bg-slate-100 text-slate-600 border-slate-200 border',
-      icon: 'sell'
-    };
-  };
+  const getTagStyleDetails = (tagName: string) => getTagBadgeStyle(tags, tagName, 'sell');
 
   const handleToggleComplete = async (event: CalendarEvent) => {
     try {
@@ -345,14 +298,6 @@ export default function SchedulePage() {
     'January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December'
   ];
-
-  const getEventTagColorClass = (tagName: string) => {
-    const normalized = tagName.toLowerCase();
-    if (normalized === 'science' || normalized === 'biology') return 'bg-primary-container/30 text-primary';
-    if (normalized === 'literature') return 'bg-tertiary-container/30 text-tertiary';
-    if (normalized === 'math' || normalized === 'physics') return 'bg-secondary-container/30 text-secondary';
-    return 'bg-slate-100 text-slate-600';
-  };
 
   const renderMonthGrid = () => {
     const year = currentDate.getFullYear();

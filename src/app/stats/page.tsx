@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { db, StudyStats, Note, CalendarEvent, Tag } from '@/utils/db';
+import { resolveTagHex } from '@/utils/tagStyles';
 import { useAppShell } from '@/components/AppShell';
 
 // ─── Derived data shape ────────────────────────────────────────────────────────
@@ -32,18 +33,8 @@ function hexToRgb(hex: string): string {
   return `${r}, ${g}, ${b}`;
 }
 
-// Preset tag color map → hex
-const PRESET_HEX: Record<string, string> = {
-  primary: '#3c5aaa',
-  secondary: '#49654d',
-  tertiary: '#715c00',
-  outline: '#747682',
-  error: '#ba1a1a',
-};
-
 function resolveColor(color: string): string {
-  if (color.startsWith('#')) return color;
-  return PRESET_HEX[color] ?? '#3c5aaa';
+  return resolveTagHex(color, '#3c5aaa');
 }
 
 export default function StatsPage() {

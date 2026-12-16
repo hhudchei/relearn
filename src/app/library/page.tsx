@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { db, Note, Tag } from '@/utils/db';
+import { db, Note } from '@/utils/db';
+import { getTagBadgeStyle } from '@/utils/tagStyles';
 import { useAppShell } from '@/components/AppShell';
 
 export default function LibraryPage() {
@@ -74,23 +75,6 @@ export default function LibraryPage() {
     return matchesSearch && matchesTag && matchesType;
   });
 
-  const getTagColorClass = (tagName: string) => {
-    const normalized = tagName.toLowerCase();
-    if (normalized === 'science' || normalized === 'biology') return 'bg-secondary-container/30 text-on-secondary-container';
-    if (normalized === 'literature') return 'bg-tertiary-container/30 text-on-tertiary-container';
-    if (normalized === 'math' || normalized === 'physics') return 'bg-primary-container/20 text-on-primary-container';
-    return 'bg-surface-variant text-on-surface-variant';
-  };
-
-  const getTagIcon = (tagName: string) => {
-    const normalized = tagName.toLowerCase();
-    if (normalized === 'science' || normalized === 'biology') return 'eco';
-    if (normalized === 'literature') return 'menu_book';
-    if (normalized === 'math' || normalized === 'physics') return 'calculate';
-    if (normalized === 'languages') return 'language';
-    return 'local_offer';
-  };
-
   const formatReviewDate = (dateStr: string) => {
     if (!dateStr || dateStr === 'N/A') {
       return <span className="text-secondary font-bold">Review: Completed</span>;
@@ -138,42 +122,7 @@ export default function LibraryPage() {
     }
   };
 
-  const getTagStyleDetails = (tagName: string) => {
-    const matchedTag = tags.find(t => t.name.toLowerCase() === tagName.toLowerCase());
-    if (matchedTag) {
-      const colorVal = matchedTag.color;
-      const icon = matchedTag.icon || 'local_offer';
-      
-      if (colorVal.startsWith('#')) {
-        return {
-          style: {
-            backgroundColor: `${colorVal}26`, // 15% opacity
-            color: colorVal,
-            borderColor: `${colorVal}40`
-          },
-          className: 'border',
-          icon
-        };
-      }
-      
-      let colorClass = 'bg-slate-100 text-slate-600 border-slate-200';
-      if (colorVal === 'primary') colorClass = 'bg-[#3c5aaa]/20 text-[#3c5aaa] border-[#3c5aaa]/10';
-      else if (colorVal === 'secondary') colorClass = 'bg-[#49654d]/20 text-[#49654d] border-[#49654d]/10';
-      else if (colorVal === 'tertiary') colorClass = 'bg-[#715c00]/20 text-[#715c00] border-[#715c00]/10';
-      else if (colorVal === 'outline') colorClass = 'bg-[#747682]/20 text-[#747682] border-[#747682]/10';
-      else if (colorVal === 'error') colorClass = 'bg-[#ba1a1a]/20 text-[#ba1a1a] border-[#ba1a1a]/10';
-      
-      return {
-        className: `border ${colorClass}`,
-        icon
-      };
-    }
-    
-    return {
-      className: 'bg-slate-100 text-slate-600 border-slate-200 border',
-      icon: 'local_offer'
-    };
-  };
+  const getTagStyleDetails = (tagName: string) => getTagBadgeStyle(tags, tagName);
 
   return (
     <div className="max-w-[1140px] mx-auto px-gutter py-8 flex flex-col gap-6 animate-fade-in">
