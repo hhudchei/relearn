@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { db, Note, CalendarEvent, Tag } from '@/utils/db';
+import { formatDisplayDate, formatTime12h } from '@/utils/dateTime';
 import { useAppShell } from '@/components/AppShell';
 
 export default function CreateNoteReviewPage() {
@@ -112,10 +113,7 @@ export default function CreateNoteReviewPage() {
     }
   };
 
-  const getFormattedDate = (dateStr: string) => {
-    const d = new Date(dateStr);
-    return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-  };
+  const getFormattedDate = (dateStr: string) => formatDisplayDate(dateStr);
 
   if (loading) {
     return (
@@ -257,7 +255,7 @@ export default function CreateNoteReviewPage() {
                   />
                 ) : (
                   <span className="font-body-md text-sm text-on-surface font-semibold">
-                    {time} {parseInt(time.split(':')[0]) >= 12 ? 'PM' : 'AM'}
+                    {formatTime12h(time)}
                   </span>
                 )}
               </div>

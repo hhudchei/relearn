@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { db, Note } from '@/utils/db';
+import { formatDisplayDate } from '@/utils/dateTime';
 import { useAppShell } from '@/components/AppShell';
 
 export default function TrashCanPage() {
@@ -51,11 +52,8 @@ export default function TrashCanPage() {
     }
   };
 
-  const getFormattedDate = (dateStr: string | null) => {
-    if (!dateStr) return 'Recently';
-    const d = new Date(dateStr);
-    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  };
+  const getFormattedDate = (dateStr: string | null) =>
+    formatDisplayDate(dateStr, { month: 'short', day: 'numeric' }, 'Recently');
 
   return (
     <div className="max-w-[1140px] mx-auto px-gutter py-8 flex flex-col gap-8 animate-fade-in">

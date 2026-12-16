@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { db, UserRoutine, SpecialFreeTime, StudyStats } from '@/utils/db';
+import { formatDisplayDate, formatTime12h, getDurationHours } from '@/utils/dateTime';
 import { useAppShell } from '@/components/AppShell';
 import { recalculateAllFutureEvents } from '@/utils/scheduler';
 
@@ -91,23 +92,6 @@ export default function TimeManagerPage() {
     } catch (e) {
       console.error('Error updating stats goal:', e);
     }
-  };
-
-  // Helpers to format displays
-  const formatTime12 = (time24: string) => {
-    const [hStr, mStr] = time24.split(':');
-    const h = Number(hStr);
-    const ampm = h >= 12 ? 'PM' : 'AM';
-    const displayH = h % 12 === 0 ? 12 : h % 12;
-    return `${displayH}:${mStr} ${ampm}`;
-  };
-
-  const getDurationHours = (start: string, end: string) => {
-    const [sh, sm] = start.split(':').map(Number);
-    const [eh, em] = end.split(':').map(Number);
-    const totalMinutes = (eh * 60 + em) - (sh * 60 + sm);
-    if (totalMinutes <= 0) return 0;
-    return Math.round((totalMinutes / 60) * 10) / 10;
   };
 
   const openAddRoutine = () => {
@@ -381,7 +365,7 @@ export default function TimeManagerPage() {
                           </span>
                           <span>•</span>
                           <span>
-                            {formatTime12(r.startTime)} - {formatTime12(r.endTime)}
+                            {formatTime12h(r.startTime)} - {formatTime12h(r.endTime)}
                           </span>
                           <span>•</span>
                           <span className="font-semibold text-slate-500">
@@ -448,11 +432,11 @@ export default function TimeManagerPage() {
                         </span>
                         <div className="flex items-center gap-2 text-xs text-on-surface-variant font-medium">
                           <span className="bg-secondary/5 text-secondary px-2.5 py-0.5 rounded-full font-semibold">
-                            {new Date(s.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                            {formatDisplayDate(s.date, { month: 'short', day: 'numeric', year: 'numeric' })}
                           </span>
                           <span>•</span>
                           <span>
-                            {formatTime12(s.startTime)} - {formatTime12(s.endTime)}
+                            {formatTime12h(s.startTime)} - {formatTime12h(s.endTime)}
                           </span>
                           <span>•</span>
                           <span className="font-semibold text-slate-500">

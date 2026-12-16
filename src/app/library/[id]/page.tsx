@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { db, Note, Tag, CalendarEvent, getStorageMode, UserRoutine, SpecialFreeTime, SchedulerSettings } from '@/utils/db';
+import { formatDisplayDate, formatTime12h } from '@/utils/dateTime';
 import { useAppShell } from '@/components/AppShell';
 import { calculateNextReview, getPreviewMilestones, getBackwardMilestones, findBestReviewDate } from '@/utils/scheduler';
 
@@ -865,7 +866,7 @@ export default function NoteEditorPage() {
                         />
                       ) : (
                         <span className="text-sm font-semibold text-slate-700">
-                          {oneOffDate ? new Date(oneOffDate).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : 'Select Date'}
+                          {oneOffDate ? formatDisplayDate(oneOffDate) : 'Select Date'}
                         </span>
                       )}
                     </div>
@@ -903,7 +904,7 @@ export default function NoteEditorPage() {
                         />
                       ) : (
                         <span className="text-sm font-semibold text-slate-700">
-                          {oneOffTime} {parseInt(oneOffTime.split(':')[0]) >= 12 ? 'PM' : 'AM'}
+                          {formatTime12h(oneOffTime)}
                         </span>
                       )}
                     </div>

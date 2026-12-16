@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { db, Note, CalendarEvent } from '@/utils/db';
+import { formatTime12h } from '@/utils/dateTime';
 import { getTagBadgeStyle, getTagCardStyle } from '@/utils/tagStyles';
 import { useAppShell } from '@/components/AppShell';
 
@@ -75,15 +76,6 @@ export default function DashboardPage() {
     }
   };
 
-  const formatTime = (timeStr: string) => {
-    if (!timeStr) return '';
-    const [hourStr, minStr] = timeStr.split(':');
-    const hour = parseInt(hourStr);
-    const ampm = hour >= 12 ? 'PM' : 'AM';
-    const hour12 = hour % 12 || 12;
-    return `${hour12}:${minStr} ${ampm}`;
-  };
-
   const getDueStatus = (note: Note) => {
     const dateStr = note.next_review_date;
     if (!dateStr || dateStr === 'N/A') return 'No review scheduled';
@@ -102,7 +94,7 @@ export default function DashboardPage() {
     const noteEvent = events.find(
       (e) => e.note_id === note.id && e.date === dateStr && e.type === 'review'
     );
-    const timeStr = noteEvent ? ` at ${formatTime(noteEvent.time)}` : '';
+    const timeStr = noteEvent ? ` at ${formatTime12h(noteEvent.time)}` : '';
 
     if (diffDays === 0) {
       return (

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { db, CalendarEvent, Note } from '@/utils/db';
+import { formatTime12hParts, toLocalDateKey } from '@/utils/dateTime';
 import { findTagByName, getTagBadgeStyle, resolveTagHex } from '@/utils/tagStyles';
 import { useAppShell } from '@/components/AppShell';
 
@@ -36,12 +37,7 @@ export default function SchedulePage() {
     loadEventsAndNotes();
   }, []);
 
-  const formatDateLocal = (date: Date) => {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, '0');
-    const d = String(date.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  };
+  const formatDateLocal = (date: Date) => toLocalDateKey(date);
 
   const getEventDetails = (event: CalendarEvent) => {
     // 1. Resolve primary tag color if event has tags
@@ -450,12 +446,17 @@ export default function SchedulePage() {
                 className="absolute left-0 top-0 bottom-0 w-1.5 rounded-l-xl" 
                 style={{ backgroundColor: details.hexColor }}
               />
-              <div className="flex flex-col items-center justify-center min-w-[50px] font-semibold text-xs text-on-surface">
-                <span>{event.time}</span>
-                <span className="text-[10px] text-outline uppercase">
-                  {parseInt(event.time.split(':')[0]) >= 12 ? 'PM' : 'AM'}
-                </span>
-              </div>
+              {(() => {
+                const time12 = formatTime12hParts(event.time);
+                return (
+                  <div className="flex flex-col items-center justify-center min-w-[50px] font-semibold text-xs text-on-surface">
+                    <span>{time12.time}</span>
+                    <span className="text-[10px] text-outline uppercase">
+                      {time12.period}
+                    </span>
+                  </div>
+                );
+              })()}
               <div className="flex-1">
                 <h4 className={`font-body-md text-sm font-bold text-on-surface leading-tight flex items-center gap-1.5 ${
                   event.completed ? 'line-through text-outline' : ''

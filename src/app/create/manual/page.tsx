@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { db, Note, CalendarEvent, Tag, UserRoutine, SpecialFreeTime, SchedulerSettings } from '@/utils/db';
+import { formatDisplayDate, formatTime12h } from '@/utils/dateTime';
 import { getSelectableTagStyle } from '@/utils/tagStyles';
 import { useAppShell } from '@/components/AppShell';
 import { calculateNextReview, getPreviewMilestones, getBackwardMilestones, findBestReviewDate } from '@/utils/scheduler';
@@ -325,10 +326,7 @@ export default function CreateManualEventPage() {
     }
   };
 
-  const getFormattedDate = (dateStr: string) => {
-    const d = new Date(dateStr);
-    return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-  };
+  const getFormattedDate = (dateStr: string) => formatDisplayDate(dateStr);
 
   const renderCalendarDays = () => {
     const today = new Date();
@@ -524,7 +522,7 @@ export default function CreateManualEventPage() {
                     />
                   ) : (
                     <span className="font-body-md text-sm text-on-surface font-semibold">
-                      {time} {parseInt(time.split(':')[0]) >= 12 ? 'PM' : 'AM'}
+                      {formatTime12h(time)}
                     </span>
                   )}
                 </div>
